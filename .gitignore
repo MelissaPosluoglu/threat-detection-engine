@@ -24,3 +24,8 @@ data/local/
 outputs/
 *.db
 *.sqlite3
+
+# Python packaging
+*.egg-info/
+build/
+dist/
