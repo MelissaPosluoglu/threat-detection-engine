@@ -1,0 +1,1 @@
+"""SentinelScope security monitoring platform."""
