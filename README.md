@@ -1,8 +1,8 @@
-# SentinelScope
+# Threat Detection Engine
 
 **SIEM-inspired security monitoring, threat detection, and event correlation**
 
-SentinelScope is an educational Blue Team project that processes structured authentication logs, detects suspicious activity with configurable rules, and produces evidence-linked security alerts. It focuses on explainable detection engineering and maintainable Python software rather than attempting to replicate an enterprise SIEM.
+Threat Detection Engine is an educational Blue Team project that processes structured authentication logs, detects suspicious activity with configurable rules, and produces evidence-linked security alerts. It focuses on explainable detection engineering and maintainable Python software rather than attempting to replicate an enterprise SIEM.
 
 ## Current implementation
 
@@ -50,8 +50,8 @@ Requirements: Python 3.11 or later and Git.
 ### Install (Windows PowerShell)
 
 ```powershell
-git clone https://github.com/MelissaPosluoglu/SentinelScope.git
-cd SentinelScope
+git clone https://github.com/MelissaPosluoglu/threat-detection-engine.git
+cd threat-detection-engine
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
@@ -65,8 +65,8 @@ Run the following PowerShell block from the repository root:
 
 ```powershell
 @'
-from sentinelscope.ingestion import load_authentication_events
-from sentinelscope.detection import run_detection
+from threat_detection_engine.ingestion import load_authentication_events
+from threat_detection_engine.detection import run_detection
 
 events = (
     load_authentication_events("data/samples/authentication.csv")
@@ -105,7 +105,7 @@ Latest reported local verification at the Phase 3 milestone: 36 passed (12 inges
 ## Repository structure
 
 ```text
-SentinelScope/
+threat-detection-engine/
 ├── data/
 │   └── samples/
 │       ├── authentication.csv
@@ -116,7 +116,7 @@ SentinelScope/
 │   ├── ingestion.md
 │   ├── requirements.md
 │   └── testing.md
-├── sentinelscope/
+├── threat_detection_engine/
 │   ├── __init__.py
 │   ├── config.py
 │   ├── detection.py
@@ -156,7 +156,19 @@ Planned technologies include SQLite for persistence, Pandas for analysis, Stream
 
 ## Security and ethical scope
 
-SentinelScope is intended for defensive security education and controlled research. The included logs are synthetic. Do not publish production logs, credentials, personal information, or other sensitive security data. The project performs no active scanning, attack execution, blocking, or automated remediation.
+Threat Detection Engine is intended for defensive security education and controlled research. The included logs are synthetic. Do not publish production logs, credentials, personal information, or other sensitive security data. The project performs no active scanning, attack execution, blocking, or automated remediation.
+
+## Current Development Status
+
+Incident grouping, SQLite persistence, incident lifecycle
+management, audit history, and MITRE ATT&CK mapping have
+been implemented and manually verified.
+
+Dedicated automated tests and final documentation updates
+for these components are currently in progress.
+
+See [Incident Management](docs/incident-management.md)
+for the current implementation details.
 
 ## Limitations
 

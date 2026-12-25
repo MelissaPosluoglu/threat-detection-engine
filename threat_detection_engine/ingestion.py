@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from ipaddress import ip_address
 from pathlib import Path
 
-from sentinelscope.models import (
+from threat_detection_engine.models import (
     AuthenticationEvent,
     AuthenticationOutcome,
 )

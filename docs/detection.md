@@ -72,8 +72,8 @@ Independent rules can generate alerts referencing the same events. The unified p
 
 ```python
 from datetime import timedelta
-from sentinelscope.config import BruteForceConfig
-from sentinelscope.detection import run_detection
+from threat_detection_engine.config import BruteForceConfig
+from threat_detection_engine.detection import run_detection
 
 # events is a list of normalized AuthenticationEvent objects.
 alerts = run_detection(

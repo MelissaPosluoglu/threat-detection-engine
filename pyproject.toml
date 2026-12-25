@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "sentinelscope"
+name = "threat-detection-engine"
 version = "0.1.0"
 description = "SIEM-inspired security monitoring platform"
 readme = "README.md"
@@ -16,7 +16,7 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["sentinelscope*"]
+include = ["threat_detection_engine*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

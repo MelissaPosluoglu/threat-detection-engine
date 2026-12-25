@@ -2,7 +2,7 @@ from collections import deque
 from collections.abc import Iterable, Iterator
 from datetime import timedelta
 
-from sentinelscope.models import AuthenticationEvent
+from threat_detection_engine.models import AuthenticationEvent
 
 
 def iter_sliding_windows(

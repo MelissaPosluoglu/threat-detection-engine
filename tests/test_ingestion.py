@@ -4,12 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from sentinelscope.ingestion import (
+from threat_detection_engine.ingestion import (
     LogParseError,
     load_authentication_events,
     parse_authentication_row,
 )
-from sentinelscope.models import AuthenticationOutcome
+from threat_detection_engine.models import AuthenticationOutcome
 
 
 @pytest.fixture

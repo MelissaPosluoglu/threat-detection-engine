@@ -3,24 +3,24 @@ from pathlib import Path
 
 import pytest
 
-from sentinelscope.config import (
+from threat_detection_engine.config import (
     AccountCompromiseConfig,
     BruteForceConfig,
     PasswordSprayingConfig,
 )
-from sentinelscope.detection import (
+from threat_detection_engine.detection import (
     detect_account_compromise,
     detect_brute_force,
     detect_password_spraying,
     run_detection,
 )
-from sentinelscope.ingestion import load_authentication_events
-from sentinelscope.models import (
+from threat_detection_engine.ingestion import load_authentication_events
+from threat_detection_engine.models import (
     AlertSeverity,
     AuthenticationEvent,
     AuthenticationOutcome,
 )
-from sentinelscope.windowing import iter_sliding_windows
+from threat_detection_engine.windowing import iter_sliding_windows
 
 
 BASE_TIME = datetime(

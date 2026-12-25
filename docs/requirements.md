@@ -39,7 +39,7 @@ event normalization, brute-force detection, and automated tests.
 
 ## Limitations
 
-SentinelScope is an educational security monitoring platform,
+Threat Detection Engine is an educational security monitoring platform,
 not a production-ready enterprise SIEM.
 
 ## Implementation status (Phase 3 milestone)

@@ -1,19 +1,19 @@
 from collections import defaultdict
 from collections.abc import Iterable
 
-from sentinelscope.config import (
+from threat_detection_engine.config import (
     AccountCompromiseConfig,
     BruteForceConfig,
     PasswordSprayingConfig,
 )
 
-from sentinelscope.models import (
+from threat_detection_engine.models import (
     AlertSeverity,
     AuthenticationEvent,
     AuthenticationOutcome,
     DetectionAlert,
 )
-from sentinelscope.windowing import iter_sliding_windows
+from threat_detection_engine.windowing import iter_sliding_windows
 
 
 def _build_alert(

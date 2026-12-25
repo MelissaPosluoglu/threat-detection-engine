@@ -2,7 +2,7 @@
 
 ## Scope and design goals
 
-SentinelScope is a modular, batch-oriented security monitoring prototype. Its initial scope is structured authentication logs. The design prioritizes separation of concerns, explainability, testability, and reproducible development. It is not a production-ready SIEM.
+Threat Detection Engine is a modular, batch-oriented security monitoring prototype. Its initial scope is structured authentication logs. The design prioritizes separation of concerns, explainability, testability, and reproducible development. It is not a production-ready SIEM.
 
 ## Processing flow
 
