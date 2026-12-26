@@ -42,11 +42,11 @@ event normalization, brute-force detection, and automated tests.
 Threat Detection Engine is an educational security monitoring platform,
 not a production-ready enterprise SIEM.
 
-## Implementation status (Phase 4 milestone)
+## Implementation status (Phase 5 milestone)
 
 | Requirement | Status | Implementation/evidence |
 |---|---|---|
-| FR-01 | Implemented within MVP scope | CSV authentication log import |
+| FR-01 | Implemented within MVP scope | CSV authentication log import, bounded multi-file dashboard batches |
 | FR-02 | Implemented within MVP scope | Typed event model, UTC and outcome normalization |
 | FR-03 | Implemented | Configurable brute-force heuristic |
 | FR-04 | Implemented | Distinct-account failure heuristic |
@@ -54,12 +54,12 @@ not a production-ready enterprise SIEM.
 | FR-06 | Implemented within MVP scope | Incident severity is derived from the highest-priority related alert; lifecycle states supported |
 | FR-07 | Implemented within MVP scope | Static mappings for all three detection rules |
 | FR-08 | Implemented within MVP scope | SQLite transactions, evidence relationships, status history, and reconstruction |
-| FR-09 | Planned | Interactive dashboard |
+| FR-09 | Implemented within MVP scope | Five investigation views, filters, relationship graph, charts, evidence inspection and optional local status workflow |
 | FR-10 | Planned | Incident reporting |
 | FR-11 | Planned | Independent labeled datasets and detection evaluation |
-| NFR-01 | In progress | Separate models, ingestion, configuration, windowing, detection, incident grouping, storage, and technique mapping |
+| NFR-01 | In progress | Separate models, ingestion, configuration, windowing, detection, incident grouping, storage, technique mapping, analysis orchestration, workflow policy and presentation |
 | NFR-02 | Implemented within MVP scope | Validated configuration dataclasses |
-| NFR-03 | Implemented within MVP scope | 67 locally passing unit/integration cases; CI planned |
-| NFR-04 | Partial | Virtual environment and package/dependency metadata; exact dependency lock and Docker not yet present |
+| NFR-03 | Implemented within MVP scope | 95 locally passing test cases and 12 passing subtests; CI and automated browser tests planned |
+| NFR-04 | Partial | Virtual environment, development/dashboard extras and local run instructions; exact dependency lock and Docker not yet present |
 | NFR-05 | Implemented within MVP scope | Alert descriptions, time ranges, affected entities, evidence IDs, incident associations, ATT&CK annotations |
-| NFR-06 | Partial | Synthetic input, local-data/secret exclusion, parameterized SQL, database constraints; authentication and full privacy controls not implemented |
+| NFR-06 | Partial | Synthetic input, local-data/secret exclusion, parameterized SQL, database constraints, bounded uploads, separate batch databases, default-disabled local imports/status editing; no authentication or full privacy controls |

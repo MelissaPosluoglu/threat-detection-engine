@@ -2,7 +2,7 @@
 
 **SIEM-inspired security monitoring, threat detection, and incident management**
 
-Threat Detection Engine is an educational Blue Team project that processes structured authentication logs, identifies suspicious activity with configurable rules, and groups evidence-linked alerts into security incidents. The prototype focuses on explainable detection engineering and maintainable Python software.
+An educational Blue Team project that processes structured authentication logs, identifies suspicious activity with configurable rules, and groups evidence-linked alerts into investigation cases. The prototype focuses on explainable detection engineering and maintainable Python software.
 
 ## Current implementation
 
@@ -12,15 +12,17 @@ Threat Detection Engine is an educational Blue Team project that processes struc
 - Deterministic alert IDs, severity classification, and traceable evidence
 - Incident grouping based on shared evidence
 - SQLite persistence and reconstruction of events, alerts, and incidents
-- Incident lifecycle management with timestamped status history
 - Static MITRE ATT&CK technique mapping for detection rules
-- Synthetic demonstration datasets and 67 locally passing automated tests
+- Interactive Streamlit dashboard with five investigation workspaces
+- Bounded CSV imports and isolated, content-addressed batch databases
+- Optional local incident editing with UTC status history and stale-action checks
+- Synthetic demonstration datasets and 95 locally passing test cases, plus 12 passing subtests
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    A[Synthetic authentication CSVs] --> B[Log ingestion and validation]
+    A[Synthetic CSVs or enabled local imports] --> B[Log ingestion and validation]
     B --> C[Normalized events]
     C --> D[Detection and correlation engine]
     D --> E[Evidence-linked alerts]
@@ -29,10 +31,12 @@ flowchart TD
     C --> H[(SQLite)]
     E --> H
     F --> H
-    H --> I[Incident investigation and status history]
+    H --> I[Streamlit SOC dashboard]
+    I --> J[Local incident workflow]
+    J --> H
 ```
 
-The current pipeline runs locally in batches. Detection, incident grouping, storage, and technique mapping are separate components.
+The pipeline runs locally in batches. The dashboard calls the existing analysis and storage interfaces rather than reproducing detection logic. Distinct imported batches are not correlated across databases.
 
 ## Detection rules
 
@@ -55,45 +59,54 @@ git clone https://github.com/MelissaPosluoglu/threat-detection-engine.git
 cd threat-detection-engine
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,dashboard]"
 ```
 
 On macOS/Linux, activate the virtual environment with `source .venv/bin/activate`.
 
-### Run the sample analysis
+### Launch the dashboard
 
-Run from the repository root in PowerShell:
+```powershell
+python -m streamlit run dashboard.py --server.address 127.0.0.1 --server.port 8502
+```
+
+Open `http://127.0.0.1:8502`. On a fresh checkout, select **Analysis → Analyze sample logs** to create the demo database. The dashboard then opens Overview.
+
+| Workspace | Purpose |
+|---|---|
+| Overview | Review key counts, evidence-to-rule-to-incident relationships, authentication activity, and the incident queue. |
+| Analysis | Run the synthetic sample logs or an explicitly enabled local CSV import. |
+| Events | Search and filter records, inspect linked detections, and compare failed attempts by source. |
+| Alerts | Triage alerts by severity and inspect evidence timelines and ATT&CK mappings. |
+| Incidents | Investigate related alerts and evidence; review status history and, when explicitly enabled, manage the case lifecycle. |
+
+For trusted local development only, stop the server and optionally enable uploads and incident status editing before restarting:
+
+```powershell
+$env:TDE_ENABLE_LOCAL_IMPORTS = "1"
+$env:TDE_ENABLE_LOCAL_STATUS_EDITS = "1"
+python -m streamlit run dashboard.py --server.address 127.0.0.1 --server.port 8502
+```
+
+Both options are disabled by default; incident editing also requires a configured loopback listener. These settings are not authentication. Keep uploads and editing disabled on any public demo. Never expose an editing-enabled local server through a proxy or tunnel. See [Dashboard usage and safety](docs/dashboard.md).
+
+### Run the sample analysis with Python instead
 
 ```powershell
 @'
-from threat_detection_engine.ingestion import load_authentication_events
-from threat_detection_engine.detection import run_detection
-from threat_detection_engine.incidents import build_incidents
-from threat_detection_engine.storage import save_analysis, load_analysis
-from threat_detection_engine.attack_mapping import get_techniques_for_incident
+from threat_detection_engine.analysis import analyze_log_files, persist_analysis
+from threat_detection_engine.storage import load_analysis
 
-events = (
-    load_authentication_events("data/samples/authentication.csv")
-    + load_authentication_events("data/samples/password_spraying.csv")
-)
-alerts = run_detection(events)
-incidents = build_incidents(alerts)
-
+result = analyze_log_files([
+    "data/samples/authentication.csv",
+    "data/samples/password_spraying.csv",
+])
 database_path = "data/local/threat_detection_engine.db"
-save_analysis(database_path, events, alerts, incidents)
+persist_analysis(database_path, result)
 events, alerts, incidents = load_analysis(database_path)
-
 print(f"Stored events: {len(events)}")
 print(f"Stored alerts: {len(alerts)}")
 print(f"Stored incidents: {len(incidents)}")
-
-for incident in incidents:
-    print(f"[{incident.severity.value.upper()}] {incident.title}")
-    print(f"Status: {incident.status.value}")
-    print(f"Related alerts: {len(incident.alert_ids)}")
-    print(f"Evidence: {incident.event_ids}")
-    for technique in get_techniques_for_incident(incident, alerts):
-        print(f"ATT&CK: {technique.technique_id} - {technique.name}")
 '@ | python -
 ```
 
@@ -107,7 +120,7 @@ Expected results when using a fresh database and the supplied synthetic datasets
 | High-severity incidents | 1 |
 | Critical-severity incidents | 1 |
 
-The brute-force and potential account-compromise alerts share evidence and are grouped into a single Critical incident. The password spraying alert forms a separate High incident. New incidents start as Open. Re-running the same analysis preserves existing statuses and does not duplicate identical records; a database containing other analyses may have different totals.
+The brute-force and potential account-compromise alerts share evidence and form one Critical incident. The password spraying alert forms a separate High incident. New cases start as Open. Re-running the same analysis preserves existing statuses and does not duplicate identical records; databases containing other analyses may have different totals.
 
 ### Run automated tests
 
@@ -115,36 +128,47 @@ The brute-force and potential account-compromise alerts share evidence and are g
 python -m pytest -v
 ```
 
-Latest reported local verification (26 December 2026): **67 passed**. See [Testing and verification](docs/testing.md) for the breakdown. Test pass counts are not real-world detection accuracy measurements.
+Latest reported local verification (26 December 2026): **95 passed, 12 subtests passed**. See [Testing and verification](docs/testing.md). Test pass counts are not real-world detection accuracy measurements.
 
 ## Repository structure
 
 ```text
 threat-detection-engine/
+├── .streamlit/
+│   └── config.toml
+├── dashboard_assets/
+│   └── styles.css
+├── dashboard.py
 ├── data/
 │   └── samples/
 │       ├── authentication.csv
 │       └── password_spraying.csv
 ├── docs/
 │   ├── architecture.md
+│   ├── dashboard.md
 │   ├── detection.md
 │   ├── incident-management.md
+│   ├── incident-workflow.md
 │   ├── ingestion.md
 │   ├── requirements.md
 │   └── testing.md
 ├── threat_detection_engine/
 │   ├── __init__.py
+│   ├── analysis.py
 │   ├── attack_mapping.py
 │   ├── config.py
 │   ├── detection.py
+│   ├── incident_workflow.py
 │   ├── incidents.py
 │   ├── ingestion.py
 │   ├── models.py
 │   ├── storage.py
 │   └── windowing.py
 ├── tests/
+│   ├── test_analysis.py
 │   ├── test_attack_mapping.py
 │   ├── test_detection.py
+│   ├── test_incident_workflow.py
 │   ├── test_incidents.py
 │   ├── test_ingestion.py
 │   └── test_storage.py
@@ -153,7 +177,7 @@ threat-detection-engine/
 └── README.md
 ```
 
-The generated database is stored under the ignored `data/local/` directory, not in version control.
+The demo and imported batch databases are stored under the ignored `data/local/` directory, not in version control.
 
 ## Documentation
 
@@ -162,6 +186,8 @@ The generated database is stored under the ignored `data/local/` directory, not 
 - [Log ingestion and normalization](docs/ingestion.md)
 - [Detection and correlation engine](docs/detection.md)
 - [Incident management, persistence, and ATT&CK](docs/incident-management.md)
+- [Dashboard usage, CSV import and data isolation](docs/dashboard.md)
+- [Local incident workflow and audit history](docs/incident-workflow.md)
 - [Testing and verification](docs/testing.md)
 
 ## Roadmap
@@ -172,12 +198,12 @@ The generated database is stored under the ignored `data/local/` directory, not 
 | 2. Log ingestion and normalization | Completed |
 | 3. Detection and correlation engine | Completed |
 | 4. Incident management, SQLite persistence, and ATT&CK mapping | Completed (educational MVP) |
-| 5. Interactive SOC dashboard | Planned |
+| 5. Interactive SOC dashboard and local case workflow | Completed (educational MVP) |
 | 6. Detection evaluation | Planned |
 | 7. Reporting, Docker, and CI | Planned |
 | 8. Portfolio documentation and demonstration | Planned |
 
-The core uses Python and its standard-library SQLite interface. Pytest is used for testing. Pandas, Streamlit, Plotly, Docker, and GitHub Actions remain planned.
+The core uses Python and its standard-library SQLite interface. Pytest is used for testing. Streamlit, Pandas, and Plotly provide the interactive workspace. Docker, GitHub Actions and a public synthetic-data demonstration remain planned.
 
 ## Security and ethical scope
 
@@ -185,4 +211,4 @@ The project is intended for defensive education and controlled experiments. All 
 
 ## Limitations
 
-This is a local, batch-oriented prototype, not a production-ready SIEM. It does not currently provide live telemetry ingestion, an authenticated multi-user interface, real-world detection evaluation, or enterprise-scale performance guarantees. Incident grouping is based on shared evidence, and incident identity changes if the associated alert set changes. ATT&CK annotations represent hypotheses, not confirmed adversary actions. The thresholds and severity policy require operational calibration.
+This is a local, batch-oriented prototype, not a production-ready SIEM. It does not provide live telemetry ingestion, an authenticated multi-user interface, real-world detection evaluation, or enterprise-scale performance guarantees. Local status history is not tamper-proof and does not identify an authenticated analyst. Incident grouping depends on shared evidence; incident identity changes if the associated alert set changes. ATT&CK annotations represent hypotheses, not confirmed adversary actions. The thresholds and severity policy require operational calibration. A public demonstration is not yet deployed.

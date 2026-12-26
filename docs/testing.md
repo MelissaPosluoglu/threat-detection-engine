@@ -2,10 +2,10 @@
 
 ## Test environment
 
-Pytest is installed through the development extra in `pyproject.toml`. The latest reported local Phase 4 milestone used Windows, Python 3.11.0, and Pytest 9.2.0.
+Pytest is installed through the development extra in `pyproject.toml`. The latest reported local Phase 5 milestone used Windows, Python 3.11.0, and Pytest 9.2.0.
 
 ```powershell
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,dashboard]"
 python -m pytest -v
 ```
 
@@ -14,7 +14,7 @@ python -m pytest -v
 On 26 December 2026, the local test run reported:
 
 ```text
-67 passed in 0.43s
+95 passed, 12 subtests passed in 1.63s
 ```
 
 Runtime is environment-specific and is not a performance benchmark. Parametrized tests count each generated case separately.
@@ -26,7 +26,9 @@ Runtime is environment-specific and is not a performance benchmark. Parametrized
 | `test_incidents.py` | 9 | Deterministic IDs, transitive grouping, unrelated alerts, duplicates and conflicts, empty input, sample grouping |
 | `test_storage.py` | 14 | Schema, empty/missing database, round trip, duplicate persistence, conflicts, rollback, bound SQL values, lifecycle and audit history |
 | `test_attack_mapping.py` | 8 | Three rule mappings, unknown rules, alert/incident mapping, deduplication, missing related alert |
-| **Total** | **67** | All passed in the reported local run |
+| `test_analysis.py` | 13 | Batch identity, order independence, changed content, input limits, duplicate IDs, validation, isolated persistence and status preservation |
+| `test_incident_workflow.py` | 15 | Local opt-in, loopback restriction, lifecycle, dataset isolation, stale actions, UTC history, preservation on reanalysis |
+| **Total** | **95** | All passed in the reported local run; 12 additional subtests passed |
 
 ## Phase 4 test design
 
@@ -44,12 +46,18 @@ Lifecycle cases verify valid transitions, invalid transitions, reopening, no his
 
 Tests verify all three static mappings, unknown rules, alert-level and incident-level results, deduplication, and rejection of missing related alerts.
 
+## Phase 5 test design
+
+The analysis suite verifies deterministic batch identity, rejection of empty, malformed, oversized and duplicate-ID input, equivalent file and byte imports, persistence round trips, and separate storage for distinct imports. The workflow suite checks exact opt-in and loopback conditions, permitted and rejected transitions, disabled editing, stale expected-state checks, audit timestamps, reopening, no-op behavior, and preservation of status and history during reanalysis. It also checks isolation of identical case IDs stored in separate datasets.
+
 ### Run individual test modules
 
 ```powershell
 python -m pytest tests/test_incidents.py -v
 python -m pytest tests/test_storage.py -v
 python -m pytest tests/test_attack_mapping.py -v
+python -m pytest tests/test_analysis.py -v
+python -m pytest tests/test_incident_workflow.py -v
 ```
 
 ## Manual demonstration
@@ -64,9 +72,15 @@ python -m pytest tests/test_attack_mapping.py -v
 
 Saving the same analysis twice retained the same counts. Loading the database reconstructed both incidents and their evidence. A manual lifecycle demonstration recorded Open → Investigating → Resolved. Incident mapping returned T1078 and T1110.001 for the potential compromise incident and T1110.003 for the password spraying incident.
 
+### Manual dashboard workflow verification
+
+A local browser session on 26 December 2026 confirmed that the password spraying case could be moved through Open → Investigating → Resolved → Investigating → Resolved. The selected case stayed visible, the status badge and counters refreshed, and the Status history tab displayed all four recorded changes in UTC. The existing account-compromise case was already resolved; after the demonstrated transitions both cases were resolved. These are stored lifecycle states, not proof of remediation.
+
+This manual check supplements backend regression tests; it is not automated browser coverage of every view or screen size.
+
 ## What the tests do not establish
 
-The suite verifies behavior for defined cases. It does not establish full branch coverage, absence of vulnerabilities, operational readiness, or real-world detection accuracy. There is no automated CI pipeline yet.
+The suite verifies behavior for defined cases. It does not establish full branch coverage, absence of vulnerabilities, operational readiness, or real-world detection accuracy. There is no automated CI pipeline or full automated browser test suite yet.
 
 Additional edge cases worth testing include repeated timestamp ties, IPv6 normalization, malformed CSV quoting, exact follow-up time boundaries, overlapping analysis batches with changing incident membership, and larger datasets.
 

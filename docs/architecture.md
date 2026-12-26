@@ -19,7 +19,9 @@ flowchart LR
     C --> J[(SQLite via storage.py)]
     G --> J
     H --> J
-    J --> K[Incident lifecycle and history]
+    J --> K[Streamlit SOC dashboard]
+    K --> L[Local incident workflow]
+    L --> J
 ```
 
 1. The ingestion module parses each CSV row, validates the file and required fields, and returns normalized events.
@@ -42,9 +44,13 @@ flowchart LR
 | `incidents.py` | Deterministic incident grouping, severity selection, evidence aggregation |
 | `storage.py` | SQLite schema, transactional persistence, reconstruction, incident lifecycle and status history |
 | `attack_mapping.py` | Static rule-to-technique mapping and incident-level technique deduplication |
+| `analysis.py` | Bounded batch orchestration, temporary uploads, normalized content identity, separate batch persistence |
+| `incident_workflow.py` | Local editing policy and permitted status transitions |
+| `dashboard.py` | Navigation, filters, selected dataset, evidence inspection and local actions |
+| `dashboard_assets/styles.css` and `.streamlit/config.toml` | Layout, theme, local server and upload configuration |
 | `data/samples/` | Deterministic, synthetic CSV demonstrations |
 | `tests/` | Automated unit and integration verification |
-| `pyproject.toml` | Package metadata, supported Python version, development extra, test discovery |
+| `pyproject.toml` | Package metadata, supported Python version, development and dashboard extras, test discovery |
 
 ## Data model
 
@@ -109,6 +115,12 @@ erDiagram
 
 The junction tables reference events and alerts instead of duplicating evidence payloads. A database transaction saves the analysis records and relationships together. On read, domain objects are reconstructed from the stored data. See [incident management](incident-management.md) for the schema, lifecycle, and mapping.
 
+## Dashboard and batch isolation
+
+The batch orchestration layer combines ingestion, detection, incident grouping, and persistence. The sample dataset uses a fixed local database. Distinct imported batches use separate SQLite databases named by a SHA-256 digest of versioned, normalized event contents sorted by event ID. The dashboard loads the chosen database from a server-side registry and renders the existing domain objects.
+
+The optional local incident workflow delegates status policy to the storage layer. The expected displayed status is compared with the current stored status inside the same SQLite write transaction that updates the incident and appends the history entry. Stale actions are rejected. See [dashboard usage](dashboard.md) and [incident workflow](incident-workflow.md).
+
 ## Design decisions and trade-offs
 
 | Decision | Rationale | Trade-off |
@@ -126,14 +138,18 @@ The junction tables reference events and alerts instead of duplicating evidence 
 | Shared-evidence incident grouping | Explicit and explainable relationships | Related behaviors without shared events may remain separate; transitive grouping can merge broad clusters |
 | SQLite and foreign keys | Local, dependency-light relational persistence | No distributed storage or enterprise-scale performance guarantees |
 | Transactional lifecycle history | Status and history are written together | No authenticated analyst identity or tamper-resistant audit log |
+| Separate batch databases | Prevent accidental correlation and status changes across distinct imports | No cross-dataset search or correlation |
+| Bounded CSV uploads | Limit input size and event count | Not comprehensive resource-abuse protection |
+| Streamlit presentation | Interactive analysis reusing the Python backend | Framework version dependencies; no authenticated multi-user dashboard |
+| Local status opt-in and expected-state check | Explicit actions and rejection of stale displayed statuses | Not an authorization or general record-version system |
 | Static ATT&CK map | Transparent, reviewable annotations | Limited technique coverage; no automatic adversary attribution |
 
 ## Security boundaries
 
 External CSV contents are treated as untrusted input. The parser rejects unsupported or invalid required values and identifies row errors. Authentication secrets are not collected. The repository excludes local data, generated database files, virtual environments, and common secret files via .gitignore; this is a safeguard, not a substitute for checking staged content.
 
-Only synthetic demonstration data is included. The current implementation does not authenticate users, secure a remote API, scan systems, or execute attacks. Future ingestion of genuine telemetry would require additional privacy, access-control, retention, and error-redaction decisions.
+Only synthetic demonstration data is included. Uploads and imported datasets require an explicit local import flag; status editing separately requires opt-in and a loopback listener. Temporary uploads are removed, but normalized data persists. The flags and limits are safeguards for trusted local development, not security isolation for multiple users. The current implementation does not authenticate users, secure a remote API, scan systems, or execute attacks. Future ingestion of genuine telemetry would require additional privacy, access-control, retention, and error-redaction decisions.
 
 ## Future architecture
 
-A planned SOC dashboard will call the existing analysis and storage interfaces rather than reproduce detection logic in presentation code. Detection evaluation, reporting, Docker deployment, and continuous integration remain planned. Live telemetry, authenticated users, and scalable persistence are outside the current MVP.
+The SOC dashboard now calls the existing analysis and storage interfaces rather than reproducing detection logic in presentation code. Detection evaluation, reporting, Docker deployment, continuous integration and a public synthetic-data demo remain planned. Live telemetry, authenticated users, and scalable persistence are outside the current MVP.

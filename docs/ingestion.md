@@ -64,6 +64,10 @@ The datasets contain fabricated events and no credentials. Their values are desi
 
 The ingestion test suite verifies all six normalized fields, UTC conversion, outcome mapping, rejection of invalid input values, sample import, missing required columns, and duplicate event IDs.
 
+## Batch analysis and local CSV imports
+
+The Phase 5 analysis layer orchestrates one or more files as a single batch. It rejects duplicate IDs across the batch and empty event sets, and accepts at most 5,000 events. The dashboard upload path accepts 1–5 CSV files and at most 1 MiB total. It uses generated temporary file names, reuses the same ingestion parser, and removes the temporary directory after analysis. Successfully analyzed batches are passed to persistence. Imported batches are stored separately by content identity, and normalized data remains on disk. See [dashboard usage](dashboard.md).
+
 ## Current limitations
 
 Only CSV authentication logs are supported. Data is held in memory. Duplicate IDs are checked per file by the loader, and across the full dataset by the unified detection pipeline. Hostnames and usernames are non-empty strings but are not normalized across identity domains or case variants. The ingestion module does not perform streaming, enrichment, or persistence itself. The separate `storage.py` module persists normalized events and related analysis objects in SQLite.

@@ -121,7 +121,7 @@ The supplied synthetic datasets produced 17 events, 3 alerts, 2 incidents, 16 al
 | Potential account compromise | Critical | 2 | T1110.001, T1078 |
 | Potential password spraying activity | High | 1 | T1110.003 |
 
-Nine incident tests, fourteen storage tests, and eight mapping tests passed in the reported local Phase 4 verification. Together with the previous ingestion and detection tests, the suite contains 67 passing cases. See [testing](testing.md).
+Nine incident tests, fourteen storage tests, and eight mapping tests passed in the reported local Phase 4 verification. Together with the previous ingestion and detection tests, Phase 4 contained 67 passing cases. Phase 5 adds 28 cases for analysis and local workflow, bringing the reported total to 95 plus 12 passing subtests. See [testing](testing.md).
 
 ## Limitations and future work
 
@@ -130,4 +130,4 @@ Nine incident tests, fourteen storage tests, and eight mapping tests passed in t
 - No authenticated analyst identity, multi-user access controls, or tamper-resistant history.
 - Static ATT&CK annotations cover three rules only.
 - No real-time processing, automatic response, or enterprise-scale database performance evaluation.
-- The next planned component is an interactive SOC dashboard backed by the existing analysis and storage interfaces.
+- Phase 5 exposes these interfaces in the SOC dashboard. Local status edits require explicit opt-in and validate the expected stored status within the write transaction. See [local incident workflow](incident-workflow.md).

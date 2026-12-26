@@ -1,0 +1,21 @@
+[theme]
+base = "light"
+primaryColor = "#264ed4"
+backgroundColor = "#f7f5f2"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#101b43"
+font = "sans serif"
+baseFontSize = 17
+borderColor = "#aeb7c9"
+dataframeBorderColor = "#aeb7c9"
+dataframeHeaderBackgroundColor = "#182954"
+dataframeHeaderTextColor = "#ffffff"
+showWidgetBorder = true
+codeBackgroundColor = "#edf0f6"
+
+[server]
+address = "127.0.0.1"
+maxUploadSize = 1
+
+[browser]
+gatherUsageStats = false

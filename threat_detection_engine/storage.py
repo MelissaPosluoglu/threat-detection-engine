@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS incident_status_history (
     FOREIGN KEY (incident_id)
         REFERENCES security_incidents(incident_id)
 );
-    
+
 COMMIT;
 """
 
@@ -486,14 +486,22 @@ ALLOWED_STATUS_TRANSITIONS = {
 }
 
 
+class IncidentStatusConflictError(ValueError):
+    """The stored status no longer matches the caller's displayed status."""
+
+
 def update_incident_status(
     database_path: str | Path,
     incident_id: str,
     new_status: IncidentStatus,
+    *,
+    expected_status: IncidentStatus | None = None,
 ) -> None:
-    """Update an incident status and record its change history."""
+    """Update status and history atomically, optionally checking the old status."""
 
     new_status = IncidentStatus(new_status)
+    if expected_status is not None:
+        expected_status = IncidentStatus(expected_status)
 
     if not Path(database_path).is_file():
         raise FileNotFoundError(database_path)
@@ -519,6 +527,14 @@ def update_incident_status(
                 )
 
             current_status = IncidentStatus(row["status"])
+
+            # Check the displayed status while holding the same write
+            # transaction that will update the incident and its history.
+            if expected_status is not None and current_status != expected_status:
+                raise IncidentStatusConflictError(
+                    f"Incident status changed: expected {expected_status.value}, "
+                    f"found {current_status.value}"
+                )
 
             if current_status == new_status:
                 return
