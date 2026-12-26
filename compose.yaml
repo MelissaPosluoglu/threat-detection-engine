@@ -1,0 +1,22 @@
+# Dedicated local demo, not a public deployment.
+services:
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: threat-detection-engine:local
+    ports:
+      - "127.0.0.1:8503:8501"
+    environment:
+      TDE_ENABLE_LOCAL_IMPORTS: "0"
+      TDE_ENABLE_LOCAL_STATUS_EDITS: "0"
+    volumes:
+      - demo-data:/app/data/local
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+
+volumes:
+  demo-data:

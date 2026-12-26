@@ -16,6 +16,10 @@ An educational Blue Team project that processes structured authentication logs, 
 - Interactive Streamlit dashboard with five investigation workspaces and a separate Evaluation page
 - Bounded CSV imports and isolated, content-addressed batch databases
 - Optional local incident editing with UTC status history and stale-action checks
+- On-demand PDF incident reports with scoped evidence, ATT&CK annotations and recorded status history
+- Paired evaluation PDF and JSON exports with configuration, metrics, experiment sensitivity, error analysis, and fixture fingerprint
+- Local Docker Compose demo with automatic synthetic database initialization, a dedicated SQLite volume, and disabled local-only inputs and status edits
+- GitHub Actions workflow for Windows/Linux regression tests and an isolated Docker smoke test (first hosted run pending)
 - Reproducible labeled synthetic evaluation, confusion matrices, threshold sensitivity and error analysis
 - Automated regression tests for ingestion, detection, incident handling, evaluation and presentation
 
@@ -79,7 +83,7 @@ Open `http://127.0.0.1:8502`. On a fresh checkout, select **Analysis → Analyze
 | Analysis | Run the synthetic sample logs or an explicitly enabled local CSV import. |
 | Events | Search and filter records, inspect linked detections, and compare failed attempts by source. |
 | Alerts | Triage alerts by severity and inspect evidence timelines and ATT&CK mappings. |
-| Incidents | Investigate related alerts and evidence; review status history and, when explicitly enabled, manage the case lifecycle. |
+| Incidents | Investigate related alerts and evidence; review status history, export an incident PDF, and, when explicitly enabled, manage the case lifecycle. |
 | Evaluation | Examine synthetic confusion matrices, per-rule metrics, threshold sensitivity, incorrect decisions and changes from baseline; independent of stored analyses. |
 
 For trusted local development only, stop the server and optionally enable uploads and incident status editing before restarting:
@@ -142,18 +146,73 @@ The independent development fixture contains 24 scenarios, 137 authentication ev
 
 The study varies one configuration factor at a time (15 displayed trials, 13 unique configurations) without changing operational defaults. These descriptive results characterize a small, deliberately designed synthetic development fixture, not real-world detection accuracy or a production threshold recommendation. See [evaluation methodology and results](docs/evaluation.md).
 
+### Export an incident report
+
+In **Incidents**, select one case, expand **Export incident report (PDF)**, choose **Prepare PDF report**, then download it. Reports contain only the selected case's linked records and are generated in memory from a consistent read-only database snapshot. Status editing is not required.
+
+Alternatively, list the stored case identifiers and export one by its full ID:
+
+```powershell
+python -m threat_detection_engine.reporting --list
+# Replace <INCIDENT-ID> with the complete identifier from the list.
+python -m threat_detection_engine.reporting --incident "<INCIDENT-ID>" --output data/local/reports/incident.pdf
+```
+
+The reporting or dashboard dependency extra installs ReportLab; the development extra also includes the PDF reader used in tests. Choose a new output file for each CLI export (existing files are not overwritten). Keep exports of imported logs outside Git and share them only with authorized recipients. See [incident reporting](docs/reporting.md).
+
+### Export an evaluation report
+
+Open **Evaluation**, choose the experiment factor, threshold and metric scope, then expand **Export evaluation report (PDF / JSON)**. Select **Prepare evaluation report** and download either format. Both files describe the same UTC snapshot, including the selected settings, baseline comparison, confusion counts, sensitivity results and all incorrect decisions in scope.
+
+The CLI supports the same bundled fixture independently of any stored incident databases:
+
+```powershell
+python -m threat_detection_engine.evaluation_reporting --output data/local/reports/evaluation.pdf
+python -m threat_detection_engine.evaluation_reporting --output data/local/reports/evaluation.json
+```
+
+See [evaluation reporting](docs/evaluation-reporting.md) for parameters and interpretation.
+
+### Run the isolated container demo
+
+With a running Linux-container Docker Engine (28 or later) and Docker Compose v2:
+
+```powershell
+docker compose config
+docker compose up --build -d
+docker compose ps
+```
+
+Open [http://127.0.0.1:8503](http://127.0.0.1:8503). A separate named volume receives the automatically generated synthetic analysis (17 events, 3 alerts, 2 incidents). No host database or private CSV is copied or mounted. Both local-only feature flags are disabled. The original Python/Streamlit workflow remains available on port 8502.
+
+```powershell
+docker compose down
+```
+
+Stopping the container retains its dedicated volume. See [local container deployment](docs/deployment.md) for verification, boundaries and troubleshooting. The image build, internal startup and HTTP health check have been verified on Docker Desktop without publishing ports. A host-browser test on an updated Docker Engine remains pending.
+
+### Continuous integration
+
+The [CI workflow](.github/workflows/ci.yml) runs the full Python test suite on GitHub-hosted Windows and Linux runners using Python 3.11. Once both jobs succeed, a separate Linux job builds the demo image, checks internal HTTP health, validates demo data and container security settings, and verifies baseline PDF/JSON exports without publishing ports. The first hosted run must still be confirmed in the repository's Actions tab. See [CI verification and design](docs/ci.md).
+
 ### Run automated tests
 
 ```powershell
 python -m pytest -v
 ```
 
-Latest reported local verification (26 December 2026): **144 passed, 12 subtests passed**. See [Testing and verification](docs/testing.md). Test pass counts are not real-world detection accuracy measurements.
+Latest reported full Windows verification, after Docker initialization tests (26 December 2026): **184 passed, 12 subtests passed** in 8.32s. The Docker Desktop internal smoke check subsequently reported a healthy container and HTTP 200 on 27 December. The hosted CI workflow is configured but its first run remains to be confirmed. See [Testing and verification](docs/testing.md). Test pass counts are not real-world detection accuracy measurements.
 
 ## Repository structure
 
 ```text
 threat-detection-engine/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── .dockerignore
+├── Dockerfile
+├── compose.yaml
 ├── .streamlit/
 │   └── config.toml
 ├── dashboard_assets/
@@ -161,6 +220,8 @@ threat-detection-engine/
 │   └── styles.css
 ├── dashboard.py
 ├── dashboard_evaluation.py
+├── dashboard_reporting.py
+├── dashboard_evaluation_reporting.py
 ├── data/
 │   ├── evaluation/
 │   │   ├── events.csv
@@ -176,6 +237,10 @@ threat-detection-engine/
 │   ├── incident-management.md
 │   ├── incident-workflow.md
 │   ├── ingestion.md
+│   ├── reporting.md
+│   ├── evaluation-reporting.md
+│   ├── deployment.md
+│   ├── ci.md
 │   ├── requirements.md
 │   └── testing.md
 ├── scripts/
@@ -192,6 +257,9 @@ threat-detection-engine/
 │   ├── incidents.py
 │   ├── ingestion.py
 │   ├── models.py
+│   ├── reporting.py
+│   ├── evaluation_reporting.py
+│   ├── demo.py
 │   ├── storage.py
 │   └── windowing.py
 ├── tests/
@@ -204,6 +272,9 @@ threat-detection-engine/
 │   ├── test_incident_workflow.py
 │   ├── test_incidents.py
 │   ├── test_ingestion.py
+│   ├── test_reporting.py
+│   ├── test_evaluation_reporting.py
+│   ├── test_demo.py
 │   └── test_storage.py
 ├── .gitignore
 ├── pyproject.toml
@@ -222,6 +293,10 @@ The demo and imported batch databases are stored under the ignored `data/local/`
 - [Dashboard usage, CSV import and data isolation](docs/dashboard.md)
 - [Local incident workflow and audit history](docs/incident-workflow.md)
 - [Detection evaluation and threshold sensitivity study](docs/evaluation.md)
+- [Incident reporting and PDF export](docs/reporting.md)
+- [Evaluation PDF and JSON reporting](docs/evaluation-reporting.md)
+- [Local container deployment](docs/deployment.md)
+- [Continuous integration](docs/ci.md)
 - [Testing and verification](docs/testing.md)
 
 ## Roadmap
@@ -234,10 +309,10 @@ The demo and imported batch databases are stored under the ignored `data/local/`
 | 4. Incident management, SQLite persistence, and ATT&CK mapping | Completed (educational MVP) |
 | 5. Interactive SOC dashboard and local case workflow | Completed (educational MVP) |
 | 6. Detection evaluation | Implemented (synthetic development fixture) |
-| 7. Reporting, Docker, and CI | Planned |
+| 7. Reporting, Docker, and CI | In progress (reporting and internal Docker smoke test verified; CI configured, hosted run and container browser test pending) |
 | 8. Portfolio documentation and demonstration | Planned |
 
-The core uses Python and its standard-library SQLite interface. Pytest is used for testing. Streamlit, Pandas, and Plotly provide the interactive workspace. Docker, GitHub Actions and a public synthetic-data demonstration remain planned.
+The core uses Python and its standard-library SQLite interface. Pytest is used for testing. Streamlit, Pandas, and Plotly provide the interactive workspace; ReportLab provides PDF export. Docker Compose has been built and internally smoke-tested for a local synthetic demo. The GitHub Actions workflow is configured. A first hosted CI run, an updated-engine container browser check, and a public synthetic-data demonstration remain pending.
 
 ## Security and ethical scope
 

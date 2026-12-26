@@ -1,6 +1,8 @@
 """Read-only synthetic evaluation workspace for the Streamlit dashboard."""
 
 from html import escape
+from dashboard_evaluation_reporting import EXPORT_STATE_KEY, render_evaluation_export
+from threat_detection_engine.evaluation_reporting import evaluate_fixture
 
 from threat_detection_engine.evaluation import RULE_IDS, load_evaluation_scenarios
 from threat_detection_engine.evaluation_study import (
@@ -9,7 +11,6 @@ from threat_detection_engine.evaluation_study import (
     StudyAxis,
     compare_decisions,
     decision_errors,
-    run_threshold_study,
 )
 
 
@@ -292,8 +293,10 @@ def evaluation_view():
     try:
         # Only 13 distinct configurations over 24 tiny scenarios; rerunning
         # avoids a cache becoming stale when the bundled CSV fixture changes.
-        study = run_threshold_study(load_evaluation_scenarios())
+        run = evaluate_fixture(load_evaluation_scenarios())
+        study = run.study
     except (OSError, ValueError):
+        st.session_state.pop(EXPORT_STATE_KEY, None)
         st.error("The bundled evaluation fixture is unavailable or invalid. Check data/evaluation.")
         return
 
@@ -425,6 +428,8 @@ def evaluation_view():
             st.html(changes_html(changes))
         else:
             st.info("No decisions changed in this scope compared with baseline.")
+
+    render_evaluation_export(run, axis, value, scope)
 
     st.html(
         '<div class="evaluation-boundary"><strong>Evaluation scope</strong> · '

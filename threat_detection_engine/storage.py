@@ -448,29 +448,47 @@ def load_analysis(
         with connection:
             connection.execute("BEGIN")
 
-            events = _load_events(connection)
+            return _read_analysis(connection)
 
-            events_by_id = {
-                event.event_id: event
-                for event in events
-            }
 
-            alerts = _load_alerts(
-                connection,
-                events_by_id,
-            )
-
-            alerts_by_id = {
-                alert.alert_id: alert
-                for alert in alerts
-            }
-
-            incidents = _load_incidents(
-                connection,
-                alerts_by_id,
-            )
-
+def _read_analysis(connection: sqlite3.Connection):
+    """Reconstruct domain records inside the caller's read transaction."""
+    events = _load_events(connection)
+    events_by_id = {event.event_id: event for event in events}
+    alerts = _load_alerts(connection, events_by_id)
+    alerts_by_id = {alert.alert_id: alert for alert in alerts}
+    incidents = _load_incidents(connection, alerts_by_id)
     return events, alerts, incidents
+
+
+def load_incident_snapshot(database_path: str | Path, incident_id: str):
+    """Read one case, its related data and audit history in one snapshot.
+
+    Mode=ro prevents writes and refuses to create a missing database.
+    The existing reconstruction logic is reused; only linked records
+    leave this function.
+    """
+    path = Path(database_path).resolve()
+    if not path.is_file():
+        raise FileNotFoundError(path)
+
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as connection:
+        connection.row_factory = sqlite3.Row
+        with connection:
+            connection.execute("BEGIN")
+            events, alerts, incidents = _read_analysis(connection)
+            incident = next((item for item in incidents if item.incident_id == incident_id), None)
+            if incident is None:
+                raise KeyError("Incident not found in the selected database")
+            alert_ids = set(incident.alert_ids)
+            event_ids = set(incident.event_ids)
+            history = _read_status_history(connection, incident_id)
+            return (
+                incident,
+                tuple(alert for alert in alerts if alert.alert_id in alert_ids),
+                tuple(event for event in events if event.event_id in event_ids),
+                tuple(history),
+            )
 
 
 ALLOWED_STATUS_TRANSITIONS = {
@@ -578,14 +596,17 @@ def load_status_history(
     """Return recorded status changes for an incident."""
 
     with closing(connect_database(database_path)) as connection:
-        rows = connection.execute(
-            """
-            SELECT previous_status, new_status, changed_at
-            FROM incident_status_history
-            WHERE incident_id = ?
-            ORDER BY change_id
-            """,
-            (incident_id,),
-        ).fetchall()
+        return _read_status_history(connection, incident_id)
 
+
+def _read_status_history(connection: sqlite3.Connection, incident_id: str) -> list[dict]:
+    rows = connection.execute(
+        """
+        SELECT previous_status, new_status, changed_at
+        FROM incident_status_history
+        WHERE incident_id = ?
+        ORDER BY change_id
+        """,
+        (incident_id,),
+    ).fetchall()
     return [dict(row) for row in rows]

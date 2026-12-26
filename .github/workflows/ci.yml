@@ -1,0 +1,161 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Python 3.11 / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev,dashboard]"
+
+      - name: Check dependency consistency
+        run: python -m pip check
+
+      - name: Run unit and integration tests
+        run: python -m pytest -q
+
+      - name: Run synthetic evaluation CLI
+        run: python -m threat_detection_engine.evaluation
+
+  container:
+    name: Docker build and smoke test
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify Docker and Compose
+        run: |
+          docker version
+          docker compose version
+          docker compose --project-name tde-ci config --quiet
+
+      - name: Build synthetic demo image
+        run: docker compose --project-name tde-ci build
+
+      # Compose run intentionally does not publish service ports: this is an
+      # internal smoke test on an ephemeral GitHub-hosted runner.
+      - name: Start isolated smoke-test container
+        run: docker compose --project-name tde-ci run -d --no-deps --name tde-ci-smoke dashboard
+
+      - name: Wait for container health
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..36}; do
+            state="$(docker inspect --format '{{.State.Status}}' tde-ci-smoke)"
+            health="$(docker inspect --format '{{.State.Health.Status}}' tde-ci-smoke)"
+            echo "Attempt ${attempt}: state=${state}, health=${health}"
+            if [[ "$state" != "running" || "$health" == "unhealthy" ]]; then
+              echo "Container failed to start or became unhealthy."
+              exit 1
+            fi
+            if [[ "$health" == "healthy" ]]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Timed out waiting for a healthy container."
+          exit 1
+
+      - name: Verify internal HTTP, demo data and security settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$(docker port tde-ci-smoke)" ]]; then
+            echo "Unexpected published port."
+            exit 1
+          fi
+          docker exec -i tde-ci-smoke python - <<'PY'
+          import os
+          from pathlib import Path
+          from urllib.request import urlopen
+
+          from threat_detection_engine.models import IncidentStatus
+          from threat_detection_engine.storage import load_analysis
+
+          with urlopen("http://127.0.0.1:8501/_stcore/health", timeout=5) as response:
+              assert response.status == 200
+          assert os.getuid() == 10001, "Unexpected user ID"
+          assert os.getgid() == 10001, "Unexpected group ID"
+          assert os.environ["TDE_ENABLE_LOCAL_IMPORTS"] == "0"
+          assert os.environ["TDE_ENABLE_LOCAL_STATUS_EDITS"] == "0"
+          status = dict(
+              (key, value.strip())
+              for key, value in (line.split(":", 1) for line in Path("/proc/self/status").read_text().splitlines() if ":" in line)
+          )
+          assert int(status["CapEff"], 16) == 0, "Effective capabilities were not dropped"
+          assert status["NoNewPrivs"] == "1", "NoNewPrivs is not enabled"
+          assert status["Seccomp"] == "2", "No seccomp filter is active"
+
+          events, alerts, incidents = load_analysis(Path("/app/data/local/threat_detection_engine.db"))
+          assert (len(events), len(alerts), len(incidents)) == (17, 3, 2)
+          assert all(case.status == IncidentStatus.OPEN for case in incidents)
+          print("HTTP 200; non-root; no capabilities; NoNewPrivs; seccomp filter; 17 events, 3 alerts, 2 open incidents.")
+          PY
+          docker exec tde-ci-smoke python -m threat_detection_engine.demo
+
+      - name: Verify evaluation exports inside the runtime image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker exec tde-ci-smoke python -m threat_detection_engine.evaluation_reporting --output /tmp/ci-evaluation.pdf
+          docker exec tde-ci-smoke python -m threat_detection_engine.evaluation_reporting --output /tmp/ci-evaluation.json
+          docker exec -i tde-ci-smoke python - <<'PY'
+          import json
+          from pathlib import Path
+
+          assert Path("/tmp/ci-evaluation.pdf").read_bytes().startswith(b"%PDF-")
+          payload = json.loads(Path("/tmp/ci-evaluation.json").read_text(encoding="utf-8"))
+          metrics = payload["metrics"]["selected"]
+          assert (metrics["tp"], metrics["fp"], metrics["fn"], metrics["tn"]) == (15, 5, 5, 47)
+          print("Baseline evaluation PDF and JSON exports verified.")
+          PY
+
+      - name: Show smoke-test logs
+        if: always()
+        run: docker logs --tail 100 tde-ci-smoke || true
+
+      # Cleanup is limited to this job's own disposable container, network and
+      # synthetic demo volume on the GitHub-hosted runner.
+      - name: Remove isolated CI resources
+        if: always()
+        shell: bash
+        run: |
+          docker rm -f tde-ci-smoke || true
+          docker compose --project-name tde-ci down --volumes

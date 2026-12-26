@@ -13,6 +13,8 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from dashboard_evaluation import evaluation_view
+from dashboard_reporting import EXPORT_STATE_KEY, render_report_export
+from dashboard_evaluation_reporting import EXPORT_STATE_KEY as EVALUATION_EXPORT_STATE_KEY
 
 from threat_detection_engine.analysis import (
     MAX_BATCH_EVENTS,
@@ -1428,6 +1430,7 @@ def incidents_view(events, alerts, incidents, database_path, *, status_edits_ena
             show_notice[status_notice[1]](status_notice[2])
         requested = st.session_state.pop("_requested_incident", None)
         if not visible:
+            st.session_state.pop(EXPORT_STATE_KEY, None)
             st.info("No cases match the current filters.")
             return
 
@@ -1445,6 +1448,8 @@ def incidents_view(events, alerts, incidents, database_path, *, status_edits_ena
             with st.container(key="incidents_detail"):
                 st.html(incident_focus_html(incident))
                 render_incident_workflow(incident, status_edits_enabled)
+                dataset_id = st.session_state.get("selected_database", "demo")
+                render_report_export(incident, database_path, dataset_id, database_label(dataset_id))
                 evidence_tab, detection_tab, history_tab = st.tabs(
                     ["Evidence timeline", "Detections & ATT&CK", "Status history"]
                 )
@@ -1701,11 +1706,19 @@ def main():
                 )
                 st.session_state["_last_stored_dataset"] = identifier
         with reload_col:
-            st.button("↻ Reload", width="stretch")
+            if st.button("↻ Reload", width="stretch"):
+                st.session_state.pop(EXPORT_STATE_KEY, None)
+                st.session_state.pop(EVALUATION_EXPORT_STATE_KEY, None)
 
     notice = st.session_state.pop("analysis_notice", None)
     if notice:
         st.success(notice)
+
+    if page != "Evaluation":
+        st.session_state.pop(EVALUATION_EXPORT_STATE_KEY, None)
+
+    if page != "Incidents":
+        st.session_state.pop(EXPORT_STATE_KEY, None)
 
     # Analysis remains available even before the initial database exists.
     if page == "Analysis":
@@ -1723,9 +1736,11 @@ def main():
     try:
         events, alerts, incidents = load_analysis(database_path)
     except FileNotFoundError:
+        st.session_state.pop(EXPORT_STATE_KEY, None)
         st.warning("No saved analysis found. Open Analysis and run the sample logs first.")
         st.stop()
     except (sqlite3.Error, ValueError, KeyError) as error:
+        st.session_state.pop(EXPORT_STATE_KEY, None)
         st.error(f"The stored analysis could not be loaded ({type(error).__name__}).")
         st.stop()
 

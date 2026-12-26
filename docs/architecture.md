@@ -42,13 +42,20 @@ flowchart LR
 | `windowing.py` | Reusable chronological sliding windows |
 | `detection.py` | Brute force, password spraying, account compromise correlation, alert construction, pipeline orchestration |
 | `incidents.py` | Deterministic incident grouping, severity selection, evidence aggregation |
-| `storage.py` | SQLite schema, transactional persistence, reconstruction, incident lifecycle and status history |
+| `storage.py` | SQLite schema, transactional persistence, reconstruction, incident lifecycle, status history and read-only case snapshot |
 | `attack_mapping.py` | Static rule-to-technique mapping and incident-level technique deduplication |
 | `analysis.py` | Bounded batch orchestration, temporary uploads, normalized content identity, separate batch persistence |
 | `incident_workflow.py` | Local editing policy and permitted status transitions |
 | `evaluation.py` | Independent scenario validation, rule-level decisions, confusion counts and metric computation |
 | `evaluation_study.py` | One-factor threshold trials, error analysis, comparable decision transitions |
 | `dashboard_evaluation.py` | Read-only presentation of synthetic experiment results, scoped metrics and decision inspection |
+| `reporting.py` | Immutable case report data, validation and in-memory PDF rendering; CLI for explicit local export |
+| `dashboard_reporting.py` | On-demand case report preparation, session-scoped download state |
+| `evaluation_reporting.py` | Selected synthetic experiment snapshot, normalized fixture fingerprint, PDF and JSON rendering and CLI |
+| `dashboard_evaluation_reporting.py` | On-demand paired exports and experiment-scoped download state |
+| `demo.py` | Initialize a fresh synthetic demo database or verify an existing one without replacing its status/history |
+| `Dockerfile`, `compose.yaml`, `.dockerignore` | Local non-root container, explicit build inputs, synthetic-only startup, dedicated volume and loopback port publishing |
+| `.github/workflows/ci.yml` | GitHub-hosted Windows/Linux regression jobs, followed by isolated Docker build and smoke test |
 | `dashboard.py` | Navigation, filters, selected dataset, evidence inspection and local actions |
 | `dashboard_assets/styles.css` and `.streamlit/config.toml` | Layout, theme, local server and upload configuration |
 | `dashboard_assets/evaluation.css` | Scoped Evaluation page presentation |
@@ -171,6 +178,24 @@ flowchart LR
 
 The evaluation runs the existing detection engine independently for each scenario and compares the presence of a rule alert with its stipulated label. All three rules run in every trial, preserving cross-rule dependencies. Trial configurations are temporary and no evaluation result is written to the incident databases. The operational investigation views continue to read the selected stored analysis. See [evaluation methodology](evaluation.md) for formulas, fixture assumptions and limitations.
 
+## Evaluation reporting pipeline
+
+The Evaluation workspace computes a threshold study from the bundled labeled scenarios and pairs it with a SHA-256 digest of normalized fixture content. The reporting module selects one existing trial and scope, and derives metrics, scenario/rule outcomes, comparison deltas and sensitivity data using that study. PDF and JSON rendering share the immutable selection and UTC generation timestamp. Prepared downloads are bound to fixture digest, experiment axis, threshold and scope; a changed context or failed preparation discards previous bytes. Neither renderer accesses operational databases or changes engine defaults. See [evaluation reporting](evaluation-reporting.md).
+
+## Local container demo
+
+Docker packages the Python environment, dashboard, assets, and the two bundled synthetic fixtures. A deny-by-default build context excludes host databases, secrets, and unrelated files. The image seeds a SQLite database from the existing analysis pipeline under a non-root identity. Docker Compose places the demo database in a dedicated named volume and publishes the internal Streamlit port on the host's loopback interface. On startup, the initializer verifies the sample data against the existing volume and fails rather than mixing incompatible records. Local imports and case status edits are disabled in this deployment. The existing native development workflow is not modified. See [local container deployment](deployment.md).
+
+## Continuous integration
+
+The workflow uses a Windows and Linux Python 3.11 matrix. Both install project extras, check dependency consistency, run the full pytest suite, and execute the synthetic evaluation CLI. Once those jobs pass, a separate ephemeral Linux runner builds the existing Docker image and exercises it without any host port publication. It checks container health, HTTP response, synthetic database content, UID/GID, disabled local flags, effective capabilities, NoNewPrivs and an active Seccomp filter. Baseline evaluation PDF/JSON generation exercises the runtime image's reporting dependencies. Cleanup targets only the disposable CI project resources. Official actions are pinned to verified release commit SHAs and workflow access is read-only. See [CI workflow](ci.md).
+
+## Incident reporting pipeline
+
+The selected dataset and case ID identify the report source. The storage layer reconstructs records and loads the case history inside one SQLite read transaction using a read-only URI. It returns only the selected incident, linked alerts, linked events and status history. The reporting layer assembles immutable report data, validates history consistency, attaches the existing ATT&CK annotations and produces paginated PDF bytes with ReportLab. The dashboard prepares the file only on explicit request; the CLI writes only to an explicit new file. Export does not change severity, status, thresholds or database data.
+
+The report records the generation time in UTC and distinguishes detected patterns from confirmed attacks. It is not a tamper-proof forensic record. See [incident reporting](reporting.md) for export boundaries.
+
 ## Future architecture
 
-The SOC dashboard now calls the existing analysis and storage interfaces rather than reproducing detection logic in presentation code. Synthetic evaluation is implemented; independent validation on representative data, reporting, Docker deployment, continuous integration and a public synthetic-data demo remain planned. Live telemetry, authenticated users, and scalable persistence are outside the current MVP.
+The SOC dashboard now calls the existing analysis and storage interfaces rather than reproducing detection logic in presentation code. Synthetic evaluation, case PDF reporting and evaluation PDF/JSON reporting are implemented; the local Docker build and internal startup/health check have been verified. CI is configured, with the first hosted run and container browser check still pending. Independent validation on representative data and a public synthetic-data demo remain planned. Live telemetry, authenticated users, and scalable persistence are outside the current MVP.

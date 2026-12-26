@@ -25,8 +25,8 @@ Open the local address. If no analysis has been saved yet, open **Analysis** and
 | Analysis | Bundled sample analysis, opt-in local CSV import, input limits and accepted format |
 | Events | Search by event ID, account, IP or host; outcome and host filters; selected event details, linked alerts and incidents; failed-attempt counts by source |
 | Alerts | Search and severity filter, prioritized alert queue, evidence timeline, raw evidence, full identifier and ATT&CK mapping |
-| Incidents | Search, severity and status filters, case queue, associations, evidence timeline, related alerts and techniques, full case identifier and status history |
-| Evaluation | Separate synthetic fixture, confusion matrix, precision/recall/F1/FPR, threshold sensitivity, per-rule results, incorrect decisions and changes vs baseline |
+| Incidents | Search, severity and status filters, case queue, associations, evidence timeline, related alerts and techniques, full case identifier, status history and on-demand PDF report export |
+| Evaluation | Separate synthetic fixture, confusion matrix, precision/recall/F1/FPR, threshold sensitivity, per-rule results, incorrect decisions, changes vs baseline and paired PDF/JSON export |
 
 The filtered views derive matching counts from the selected dataset and filters. The relationship graph is a summarized investigation view, not a network topology. Evidence timestamps are displayed in UTC.
 
@@ -88,10 +88,20 @@ Accepted changes update the selected database and append UTC status history with
 
 Resolving a case does not remediate a host, block a source IP, or prove that an attack occurred.
 
+## Evaluation report download
+
+Select the experiment factor, threshold and metric scope on Evaluation. Expand **Export evaluation report (PDF / JSON)**, choose **Prepare evaluation report**, then download either format. The files share the same UTC snapshot and include all incorrect decisions in the selected scope, not just the error-tab filter. Prepared bytes are discarded when the selected experiment, scope or fixture changes, when leaving Evaluation, on Reload, or after a failed preparation. Exports use the synthetic fixture only and write no operational data. See [evaluation reporting](evaluation-reporting.md).
+
+## Incident report download
+
+Select a stored case in **Incidents**, then open **Export incident report (PDF)**. Select **Prepare PDF report** and **Download incident report**. The generated UTC timestamp indicates the snapshot time. Prepare again to refresh the report after changes.
+
+Report data are read in one SQLite read-only transaction. Only linked alert and event records plus the selected case's status history are exported. No status edits, reanalysis or stored files are needed on the server. Prepared bytes are scoped to the current dataset, case ID and displayed status; changing context, leaving Incidents or selecting Reload clears them. Imported logs may contain sensitive identifiers. See [incident reporting](reporting.md).
+
 ## Public demo boundary
 
 The current dashboard is designed for local, trusted use. The import flag is an environment opt-in, not authentication or a loopback check. The separate editing flag also requires a configured loopback listener. Neither is an authorization mechanism for a shared service. Keep both disabled for a public demonstration and use only the bundled synthetic data. Do not expose a locally editing-enabled server through a proxy or tunnel.
 
-Local databases and secrets must remain outside version control. Authentication, user-level data isolation, retention controls, tamper-resistant audit history and deployment hardening are not implemented. Public demo hosting and initialization are planned for a later phase.
+Local databases and secrets must remain outside version control. Authentication, user-level data isolation, retention controls, tamper-resistant audit history and deployment hardening are not implemented. A dedicated local container configuration initializes only the bundled synthetic data. The image build and internal server health have been verified; the published-port container browser check and public demo hosting remain pending. See [local container deployment](deployment.md).
 
 See [testing and verification](testing.md) for the current automated and manual evidence.

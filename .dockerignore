@@ -1,0 +1,40 @@
+# Deny by default. Only reviewed source, config and bundled synthetic fixtures
+# are sent to the build context. Private logs, DBs, credentials and Git history
+# are deliberately excluded, even if they are untracked in the working tree.
+**
+!Dockerfile
+!pyproject.toml
+!README.md
+!dashboard.py
+!dashboard_evaluation.py
+!dashboard_reporting.py
+!dashboard_evaluation_reporting.py
+!threat_detection_engine/
+!threat_detection_engine/__init__.py
+!threat_detection_engine/analysis.py
+!threat_detection_engine/attack_mapping.py
+!threat_detection_engine/config.py
+!threat_detection_engine/demo.py
+!threat_detection_engine/detection.py
+!threat_detection_engine/evaluation.py
+!threat_detection_engine/evaluation_reporting.py
+!threat_detection_engine/evaluation_study.py
+!threat_detection_engine/incident_workflow.py
+!threat_detection_engine/incidents.py
+!threat_detection_engine/ingestion.py
+!threat_detection_engine/models.py
+!threat_detection_engine/reporting.py
+!threat_detection_engine/storage.py
+!threat_detection_engine/windowing.py
+!dashboard_assets/
+!dashboard_assets/styles.css
+!dashboard_assets/evaluation.css
+!.streamlit/
+!.streamlit/config.toml
+!data/
+!data/samples/
+!data/samples/authentication.csv
+!data/samples/password_spraying.csv
+!data/evaluation/
+!data/evaluation/events.csv
+!data/evaluation/scenarios.csv

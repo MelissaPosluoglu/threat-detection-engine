@@ -13,12 +13,19 @@ dependencies = []
 [project.optional-dependencies]
 dev = [
     "pytest>=8,<10",
+    "reportlab>=4.4,<5",
+    "pypdf>=5,<8",
 ]
 
 dashboard = [
     "streamlit>=1.40,<2",
     "pandas>=2.2,<4",
     "plotly>=5.24,<7",
+    "reportlab>=4.4,<5",
+]
+
+reporting = [
+    "reportlab>=4.4,<5",
 ]
 
 [tool.setuptools.packages.find]

@@ -11,10 +11,10 @@ python -m pytest -v
 
 ## Latest reported verification
 
-On 26 December 2026, the full local test run after completion of the Evaluation UI reported:
+On 26 December 2026, the full local test run after the Docker initialization update reported:
 
 ```text
-144 passed, 12 subtests passed in 3.24s
+184 passed, 12 subtests passed in 8.32s
 ```
 
 Runtime is environment-specific and is not a performance benchmark. Parametrized tests count each generated case separately.
@@ -31,7 +31,10 @@ Runtime is environment-specific and is not a performance benchmark. Parametrized
 | `test_evaluation.py` | 22 | Fixture validation, metrics, rule-specific decisions, isolation, duplicate alerts and baseline reproducibility |
 | `test_evaluation_study.py` | 16 | Trial grid, default equivalence, sensitivity, cross-rule effects, error lists and baseline comparisons |
 | `test_dashboard_evaluation.py` | 11 | Scopes, HTML escaping, formatting, confusion matrix, scorecard, chart data and decision filters |
-| **Total** | **144** | All 144 test cases passed in the reported full regression run; 12 additional subtests passed. |
+| `test_reporting.py` | 17 | Scoped snapshot, read-only export, isolated history, UTC, PDF content and pagination, text escaping, export bounds, CLI and simulated dashboard controls |
+| `test_evaluation_reporting.py` | 16 | Metric scope, fingerprint, baseline comparison, undefined values, PDF and JSON consistency, CLI and simulated download state |
+| `test_demo.py` | 7 | Fresh sample initialization, idempotency, lifecycle preservation, unrelated/invalid database rejection, missing sample and CLI |
+| **Total** | **184** | Latest full Windows regression: all 184 passing cases and 12 subtests. |
 
 ## Phase 4 test design
 
@@ -92,10 +95,49 @@ A local browser session on 26 December 2026 confirmed that the password spraying
 
 This manual check supplements backend regression tests; it is not automated browser coverage of every view or screen size.
 
+## Phase 7.1 reporting verification
+
+```powershell
+python -m pytest tests/test_reporting.py -v
+```
+
+The 17 reporting cases use temporary synthetic databases and a PDF parser. They check linked record selection, separation of cases and datasets, unchanged database bytes, missing and unknown inputs, status history and UTC, PDF structure and content, pagination, special characters, explicit text bounds and non-overwriting CLI output. Tests of dashboard download state simulate the Streamlit controls; they do not prove browser behavior.
+
+The two synthetic sample reports were generated, parsed and visually inspected. The available 94 local unittest cases (77 prior cases and 17 reporting cases) passed, as did a separate simulated Evaluation navigation check. The subsequent Windows run reported 161 passing cases and 12 subtests. The downloaded Critical incident PDF was checked against its linked evidence and recorded status history.
+
 ## What the tests do not establish
 
-The suite verifies behavior for defined cases. It does not establish full branch coverage, absence of vulnerabilities, operational readiness, or real-world detection accuracy. There is no automated CI pipeline or full automated browser test suite yet.
+The suite verifies behavior for defined cases. It does not establish full branch coverage, absence of vulnerabilities, operational readiness, or real-world detection accuracy. CI is configured but the first hosted run has not yet been observed. There is no full automated browser test suite.
 
 Additional edge cases worth testing include repeated timestamp ties, IPv6 normalization, malformed CSV quoting, exact follow-up time boundaries, overlapping analysis batches with changing incident membership, and larger datasets.
 
 The evaluation phase now uses a separate labeled synthetic fixture and an explicit scenario/rule evaluation unit. Its measured confusion counts and metrics describe only these development scenarios. Independent validation remains necessary; automated test pass counts must never be treated as detection metrics.
+
+## Phase 7.2 evaluation reporting verification
+
+```powershell
+python -m pytest tests/test_evaluation_reporting.py -v
+python -m pytest -q
+```
+
+The 16 new tests check baseline and alternative trials, single-rule scope, complete decision lists, undefined metrics, dataset fingerprint, baseline comparison, UTC, PDF content, JSON and non-overwriting CLI output. Simulated Streamlit controls verify paired downloads and stale-state cleanup. The available local unittest subset and navigation smoke test passed. The subsequent full Windows regression reported 177 passing cases and 12 subtests. Three PDF/JSON pairs downloaded from the actual dashboard (brute-force thresholds 4, 5 and 6; micro-average) were checked against regenerated snapshots: all JSON fields and PDF text matched, including timestamps and selected configuration.
+
+## Phase 7.3 local container verification
+
+```powershell
+python -m pytest tests/test_demo.py -v
+python -m pytest -q
+docker compose config
+docker compose up --build -d
+docker compose ps
+docker compose logs --tail=80 dashboard
+docker compose exec dashboard python -m threat_detection_engine.demo
+```
+
+The seven demo tests and all 117 available local unittest cases passed. Compose YAML was parsed and its loopback port, dedicated named volume and disabled feature flags checked. The subsequent full Windows regression reported 184 passing cases and 12 subtests. On 26–27 December 2026, Docker Desktop (Engine 27.3.1, Compose 2.30.3) successfully built the local image and started a one-off container without publishing host ports. The sample initialization returned 17 events, 3 alerts and 2 incidents, the UID was 10001, CapEff was zero, NoNewPrivs was 1 and Seccomp was 2. The container became healthy and the internal HTTP endpoint returned 200. Seccomp mode 2 establishes an active filter, not its specific policy. The temporary container was stopped; the named demo volume was retained. The host-browser check remains pending until Docker is updated. See [deployment verification](deployment.md).
+
+## Phase 7.4 continuous integration
+
+The GitHub Actions workflow is configured at `.github/workflows/ci.yml`. It runs the complete test suite and the evaluation CLI on Windows and Linux, then builds and exercises a fresh Docker container internally on a Linux runner. It checks container health, HTTP, demo data, non-root UID/GID, local-only flags, capabilities, NoNewPrivs, Seccomp and baseline PDF/JSON exports. The job removes only its disposable CI resources.
+
+The configuration, SHA pins, Bash syntax and embedded Python syntax were checked locally. No new Python test cases were introduced by this workflow update. The first hosted CI run is still to be confirmed from the repository's Actions tab, and the HTTP smoke test does not constitute a full browser test. See [CI](ci.md).
