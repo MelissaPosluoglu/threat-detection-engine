@@ -66,7 +66,7 @@ The assigned severity reflects a provisional prioritization policy. A successful
 4. Correlates successful logins with preceding brute-force alerts.
 5. Combines all alerts and sorts by last observed timestamp, rule ID, and evidence IDs.
 
-Independent rules can generate alerts referencing the same events. The unified pipeline does not yet merge them into incidents.
+Independent rules can generate alerts referencing the same events. The unified pipeline returns rule alerts; the separate `build_incidents(alerts)` function groups related alerts into incidents using shared evidence.
 
 ### Example: configure a rule
 
@@ -87,7 +87,7 @@ alerts = run_detection(
 
 ## Explainable output
 
-The shared alert builder includes stable rule IDs, an alert title, severity, earliest and latest evidence timestamps, sorted unique involved entities, supporting event IDs, and a human-readable description.
+Each alert exposes a deterministic `alert_id` based on its rule ID and sorted evidence IDs. The shared alert builder includes stable rule IDs, an alert title, severity, earliest and latest evidence timestamps, sorted unique involved entities, supporting event IDs, and a human-readable description.
 
 The supplied datasets produce the following expected and locally observed demonstration results:
 
@@ -105,4 +105,4 @@ The supplied datasets produce the following expected and locally observed demons
 - Overlap suppression may omit later useful evidence; account compromise correlation only uses emitted brute-force alerts and their observed end time.
 - The current correlation scans candidate alerts and the batch windowing code materializes data. Large datasets require performance measurements and potentially improved indexing or streaming.
 - The severity levels and thresholds are initial design choices. Real-world validation, independent labeled datasets, and precision/recall/false-positive measurements are planned.
-- MITRE ATT&CK mapping, persistent incident identities, escalation, investigation state, and remediation workflows are not implemented.
+- Static MITRE ATT&CK annotations and persistent incident lifecycle management are implemented in separate modules. Stable incident identity across changing alert sets, escalation workflows, and automated remediation are not implemented.

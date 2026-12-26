@@ -1,47 +1,48 @@
 # Threat Detection Engine
 
-**SIEM-inspired security monitoring, threat detection, and event correlation**
+**SIEM-inspired security monitoring, threat detection, and incident management**
 
-Threat Detection Engine is an educational Blue Team project that processes structured authentication logs, detects suspicious activity with configurable rules, and produces evidence-linked security alerts. It focuses on explainable detection engineering and maintainable Python software rather than attempting to replicate an enterprise SIEM.
+Threat Detection Engine is an educational Blue Team project that processes structured authentication logs, identifies suspicious activity with configurable rules, and groups evidence-linked alerts into security incidents. The prototype focuses on explainable detection engineering and maintainable Python software.
 
 ## Current implementation
 
-- CSV log ingestion and a normalized authentication event model
-- Required field, timestamp, IP address, outcome, and duplicate ID validation
-- UTC timestamp normalization and structured parsing errors
-- Configurable, time-window-based brute-force and password spraying detection
+- CSV log ingestion, validation, and UTC normalization
+- Configurable brute-force and password spraying detection using sliding time windows
 - Correlation of brute-force alerts with subsequent successful logins
-- Immutable, evidence-linked alerts with severity, affected entities, and observed time ranges
-- A unified detection pipeline and synthetic demonstration datasets
-- 36 automated tests covering ingestion, configuration, windowing, detection, and integration
+- Deterministic alert IDs, severity classification, and traceable evidence
+- Incident grouping based on shared evidence
+- SQLite persistence and reconstruction of events, alerts, and incidents
+- Incident lifecycle management with timestamped status history
+- Static MITRE ATT&CK technique mapping for detection rules
+- Synthetic demonstration datasets and 67 locally passing automated tests
 
 ## Architecture
 
 ```mermaid
 flowchart TD
     A[Synthetic authentication CSVs] --> B[Log ingestion and validation]
-    B --> C[Normalized AuthenticationEvent objects]
-    C --> D[run_detection]
-    D --> E[Brute-force rule]
-    D --> F[Password spraying rule]
-    E --> G[Account compromise correlation]
-    C --> G
-    E --> H[Combined DetectionAlert objects]
+    B --> C[Normalized events]
+    C --> D[Detection and correlation engine]
+    D --> E[Evidence-linked alerts]
+    E --> F[Incident grouping]
+    E --> G[MITRE ATT&CK mapping]
+    C --> H[(SQLite)]
+    E --> H
     F --> H
-    G --> H
+    H --> I[Incident investigation and status history]
 ```
 
-All detection rules consume normalized events. Alert evidence uses event IDs that can be traced back to the original input. The current pipeline runs locally, in memory, and does not send network traffic.
+The current pipeline runs locally in batches. Detection, incident grouping, storage, and technique mapping are separate components.
 
 ## Detection rules
 
-| Rule ID | Default heuristic | Alert severity |
-|---|---|---|
-| `AUTH-BRUTE-FORCE` | Repeated failed authentication attempts for the same source IP, username, and host in a configurable time window | High |
-| `AUTH-PASSWORD-SPRAYING` | Failed authentication attempts against multiple distinct accounts from the same IP on the same host | High |
-| `AUTH-POTENTIAL-COMPROMISE` | A successful login matches a preceding brute-force alert in a configurable follow-up window | Critical |
+| Rule ID | Default heuristic | Severity | MITRE ATT&CK |
+|---|---|---|---|
+| `AUTH-BRUTE-FORCE` | At least five failed authentications for the same source IP, username, and host within five minutes | High | [T1110.001 – Password Guessing](https://attack.mitre.org/techniques/T1110/001/) |
+| `AUTH-PASSWORD-SPRAYING` | Failed authentications against at least five distinct accounts from the same IP on the same host within five minutes | High | [T1110.003 – Password Spraying](https://attack.mitre.org/techniques/T1110/003/) |
+| `AUTH-POTENTIAL-COMPROMISE` | A successful login matches a preceding brute-force alert within a five-minute follow-up window | Critical | [T1078 – Valid Accounts](https://attack.mitre.org/techniques/T1078/) |
 
-These are initial severity and threshold policies for the educational MVP. Alerts indicate suspicious patterns, not confirmed attacks or compromised accounts.
+Thresholds and time windows are configurable. These rules and severity levels are educational design choices, not validated production policies. An alert indicates a suspicious pattern, not a confirmed attack.
 
 ## Getting started
 
@@ -61,46 +62,60 @@ On macOS/Linux, activate the virtual environment with `source .venv/bin/activate
 
 ### Run the sample analysis
 
-Run the following PowerShell block from the repository root:
+Run from the repository root in PowerShell:
 
 ```powershell
 @'
 from threat_detection_engine.ingestion import load_authentication_events
 from threat_detection_engine.detection import run_detection
+from threat_detection_engine.incidents import build_incidents
+from threat_detection_engine.storage import save_analysis, load_analysis
+from threat_detection_engine.attack_mapping import get_techniques_for_incident
 
 events = (
     load_authentication_events("data/samples/authentication.csv")
     + load_authentication_events("data/samples/password_spraying.csv")
 )
 alerts = run_detection(events)
+incidents = build_incidents(alerts)
 
-print(f"Analyzed events: {len(events)}")
-print(f"Generated alerts: {len(alerts)}")
-for alert in alerts:
-    print(f"[{alert.severity.value.upper()}] {alert.title}")
-    print(alert.description)
-    print(f"Evidence: {alert.event_ids}")
+database_path = "data/local/threat_detection_engine.db"
+save_analysis(database_path, events, alerts, incidents)
+events, alerts, incidents = load_analysis(database_path)
+
+print(f"Stored events: {len(events)}")
+print(f"Stored alerts: {len(alerts)}")
+print(f"Stored incidents: {len(incidents)}")
+
+for incident in incidents:
+    print(f"[{incident.severity.value.upper()}] {incident.title}")
+    print(f"Status: {incident.status.value}")
+    print(f"Related alerts: {len(incident.alert_ids)}")
+    print(f"Evidence: {incident.event_ids}")
+    for technique in get_techniques_for_incident(incident, alerts):
+        print(f"ATT&CK: {technique.technique_id} - {technique.name}")
 '@ | python -
 ```
 
-Expected results for the supplied synthetic datasets:
+Expected results when using a fresh database and the supplied synthetic datasets:
 
 | Metric | Value |
 |---|---:|
 | Authentication events | 17 |
 | Security alerts | 3 |
-| High-severity alerts | 2 |
-| Critical-severity alerts | 1 |
+| Security incidents | 2 |
+| High-severity incidents | 1 |
+| Critical-severity incidents | 1 |
 
-The two High alerts represent potential brute-force and password spraying activity. The Critical alert correlates an observed successful login with the preceding brute-force alert. The brute-force and account-compromise alerts intentionally reference some of the same evidence; these are rule alerts, not necessarily three independent incidents.
+The brute-force and potential account-compromise alerts share evidence and are grouped into a single Critical incident. The password spraying alert forms a separate High incident. New incidents start as Open. Re-running the same analysis preserves existing statuses and does not duplicate identical records; a database containing other analyses may have different totals.
 
 ### Run automated tests
 
-```bash
+```powershell
 python -m pytest -v
 ```
 
-Latest reported local verification at the Phase 3 milestone: 36 passed (12 ingestion tests and 24 detection/configuration/windowing/integration cases). The synthetic demonstration and test suite are not an evaluation of real-world detection accuracy.
+Latest reported local verification (26 December 2026): **67 passed**. See [Testing and verification](docs/testing.md) for the breakdown. Test pass counts are not real-world detection accuracy measurements.
 
 ## Repository structure
 
@@ -113,23 +128,32 @@ threat-detection-engine/
 ├── docs/
 │   ├── architecture.md
 │   ├── detection.md
+│   ├── incident-management.md
 │   ├── ingestion.md
 │   ├── requirements.md
 │   └── testing.md
 ├── threat_detection_engine/
 │   ├── __init__.py
+│   ├── attack_mapping.py
 │   ├── config.py
 │   ├── detection.py
+│   ├── incidents.py
 │   ├── ingestion.py
 │   ├── models.py
+│   ├── storage.py
 │   └── windowing.py
 ├── tests/
+│   ├── test_attack_mapping.py
 │   ├── test_detection.py
-│   └── test_ingestion.py
+│   ├── test_incidents.py
+│   ├── test_ingestion.py
+│   └── test_storage.py
 ├── .gitignore
 ├── pyproject.toml
 └── README.md
 ```
+
+The generated database is stored under the ignored `data/local/` directory, not in version control.
 
 ## Documentation
 
@@ -137,39 +161,28 @@ threat-detection-engine/
 - [Architecture and design decisions](docs/architecture.md)
 - [Log ingestion and normalization](docs/ingestion.md)
 - [Detection and correlation engine](docs/detection.md)
+- [Incident management, persistence, and ATT&CK](docs/incident-management.md)
 - [Testing and verification](docs/testing.md)
 
 ## Roadmap
 
 | Phase | Status |
 |---|---|
-| Project setup and requirements | Completed |
-| Log ingestion and normalization | Completed |
-| Detection and correlation engine | Completed |
-| Incident management and persistence | Planned |
-| Interactive SOC dashboard | Planned |
-| Detection evaluation | Planned |
-| Reporting, Docker, and CI | Planned |
-| Portfolio documentation and demonstration | Planned |
+| 1. Project setup and requirements | Completed |
+| 2. Log ingestion and normalization | Completed |
+| 3. Detection and correlation engine | Completed |
+| 4. Incident management, SQLite persistence, and ATT&CK mapping | Completed (educational MVP) |
+| 5. Interactive SOC dashboard | Planned |
+| 6. Detection evaluation | Planned |
+| 7. Reporting, Docker, and CI | Planned |
+| 8. Portfolio documentation and demonstration | Planned |
 
-Planned technologies include SQLite for persistence, Pandas for analysis, Streamlit and Plotly for visualization, Docker for deployment, and GitHub Actions for CI. MITRE ATT&CK mapping and more comprehensive incident classification are also planned. The currently implemented runtime uses the Python standard library; Pytest is a development dependency.
+The core uses Python and its standard-library SQLite interface. Pytest is used for testing. Pandas, Streamlit, Plotly, Docker, and GitHub Actions remain planned.
 
 ## Security and ethical scope
 
-Threat Detection Engine is intended for defensive security education and controlled research. The included logs are synthetic. Do not publish production logs, credentials, personal information, or other sensitive security data. The project performs no active scanning, attack execution, blocking, or automated remediation.
-
-## Current Development Status
-
-Incident grouping, SQLite persistence, incident lifecycle
-management, audit history, and MITRE ATT&CK mapping have
-been implemented and manually verified.
-
-Dedicated automated tests and final documentation updates
-for these components are currently in progress.
-
-See [Incident Management](docs/incident-management.md)
-for the current implementation details.
+The project is intended for defensive education and controlled experiments. All included logs are synthetic. Do not publish production logs, credentials, personal information, or other sensitive security data. The project performs no active scanning, attack execution, blocking, or automated remediation.
 
 ## Limitations
 
-This is an educational, batch-oriented implementation. It does not yet support streaming ingestion, persistent storage, incident lifecycle management, real-world performance evaluation, or enterprise-scale monitoring. Rule thresholds, grouping, and severity levels require calibration and contextual validation before any operational use.
+This is a local, batch-oriented prototype, not a production-ready SIEM. It does not currently provide live telemetry ingestion, an authenticated multi-user interface, real-world detection evaluation, or enterprise-scale performance guarantees. Incident grouping is based on shared evidence, and incident identity changes if the associated alert set changes. ATT&CK annotations represent hypotheses, not confirmed adversary actions. The thresholds and severity policy require operational calibration.

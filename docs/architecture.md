@@ -14,24 +14,34 @@ flowchart LR
     E[config.py] --> D
     F[windowing.py] --> D
     D --> G[DetectionAlert]
-    G --> H[Future incident management and storage]
+    G --> H[incidents.py]
+    G --> I[attack_mapping.py]
+    C --> J[(SQLite via storage.py)]
+    G --> J
+    H --> J
+    J --> K[Incident lifecycle and history]
 ```
 
 1. The ingestion module parses each CSV row, validates the file and required fields, and returns normalized events.
 2. Detection rules select relevant authentication events, group them by the entities defined by each rule, and analyze chronological windows.
 3. Correlation combines a preceding brute-force alert with a matching successful authentication.
 4. Alerts are assembled with severity, time range, affected entities, and event IDs. The unified pipeline sorts alerts chronologically.
-5. The future incident-management layer will consume these alerts and introduce persistence and investigation workflows.
+5. Incident grouping merges alerts connected by shared supporting event IDs and selects the highest severity.
+6. The storage layer persists the analysis in SQLite and reconstructs the domain objects on read.
+7. Incident status can be updated with an associated history entry. Technique mapping annotates alerts and incidents for investigation.
 
 ## Component responsibilities
 
 | Component | Responsibility |
 |---|---|
-| `models.py` | Authentication outcome, normalized event, alert severity, and detection alert data types |
+| `models.py` | Authentication events, alerts, severity, incident status, and incident data types |
 | `ingestion.py` | CSV parsing, input validation, UTC normalization, IP normalization, structured errors, file-level duplicate ID detection |
 | `config.py` | Immutable rule settings and validation of threshold/window values |
 | `windowing.py` | Reusable chronological sliding windows |
 | `detection.py` | Brute force, password spraying, account compromise correlation, alert construction, pipeline orchestration |
+| `incidents.py` | Deterministic incident grouping, severity selection, evidence aggregation |
+| `storage.py` | SQLite schema, transactional persistence, reconstruction, incident lifecycle and status history |
+| `attack_mapping.py` | Static rule-to-technique mapping and incident-level technique deduplication |
 | `data/samples/` | Deterministic, synthetic CSV demonstrations |
 | `tests/` | Automated unit and integration verification |
 | `pyproject.toml` | Package metadata, supported Python version, development extra, test discovery |
@@ -57,6 +67,7 @@ Represents a rule-generated indication of suspicious activity, not a confirmed i
 
 | Attribute | Type | Meaning |
 |---|---|---|
+| alert_id | str (computed property) | Deterministic hash-derived identifier based on rule ID and sorted evidence IDs |
 | rule_id | str | Stable rule identifier |
 | title | str | Short human-readable alert name |
 | severity | AlertSeverity | Low, medium, high, or critical |
@@ -68,13 +79,41 @@ Represents a rule-generated indication of suspicious activity, not a confirmed i
 | event_ids | tuple[str, ...] | Supporting event IDs in chronological order |
 | description | str | Human-readable reasoning for the alert |
 
-Both event and alert models use frozen dataclasses with slots. This helps keep data records stable and reduces per-instance overhead; it is not a security boundary or general runtime type-validation mechanism. Tuples are used for immutable collections in the alert. Validation of incoming data is the ingestion module's responsibility.
+The domain records use frozen dataclasses with slots. This helps keep data records stable and reduces per-instance overhead; it is not a security boundary or general runtime type-validation mechanism. Tuples are used for immutable collections in the alert. Validation of incoming data is the ingestion module's responsibility.
+
+### SecurityIncident
+
+Represents a group of related alerts for analyst investigation.
+
+| Attribute | Meaning |
+|---|---|
+| incident_id | Deterministic identifier derived from the associated alert IDs |
+| title, severity | Selected from the highest-priority associated alert |
+| first_seen, last_seen | Earliest and latest evidence times across the alert group |
+| source_ips, usernames, hosts | Unions of entities referenced by the related alerts |
+| alert_ids, event_ids | Related alert IDs and supporting evidence IDs |
+| status | Open, Investigating, or Resolved |
+
+Incident status is updated in persistent storage; a new in-memory incident is Open by default.
+
+## Data persistence and relationships
+
+```mermaid
+erDiagram
+    AUTHENTICATION_EVENTS ||--o{ ALERT_EVENTS : evidence
+    SECURITY_ALERTS ||--o{ ALERT_EVENTS : references
+    SECURITY_ALERTS ||--o{ INCIDENT_ALERTS : included_in
+    SECURITY_INCIDENTS ||--o{ INCIDENT_ALERTS : groups
+    SECURITY_INCIDENTS ||--o{ INCIDENT_STATUS_HISTORY : records
+```
+
+The junction tables reference events and alerts instead of duplicating evidence payloads. A database transaction saves the analysis records and relationships together. On read, domain objects are reconstructed from the stored data. See [incident management](incident-management.md) for the schema, lifecycle, and mapping.
 
 ## Design decisions and trade-offs
 
 | Decision | Rationale | Trade-off |
 |---|---|---|
-| Python standard library for the core | Small dependency surface and straightforward deployment | Additional libraries may be useful for later analysis and persistence |
+| Python standard library for the core | Small dependency surface and straightforward deployment | SQLite is included in Python; additional libraries may be useful for later analysis and visualization |
 | Dataclasses and enumerations | Readable, typed domain model | Type annotations alone do not validate arbitrary caller input |
 | UTC timestamps | Comparable event times across source systems | Timezone information must be present in input |
 | Fail-fast file validation | Predictable imports that do not silently omit invalid rows | A single malformed row prevents the entire file from loading |
@@ -83,6 +122,11 @@ Both event and alert models use frozen dataclasses with slots. This helps keep d
 | Alert evidence IDs | Explainability and traceability | Full investigation requires retaining the corresponding original events |
 | Simple overlap suppression | Reduces repeated alerts with shared evidence | May suppress later evidence that is useful to analysts |
 | Account correlation by exact source/account/host | Narrow, interpretable matching | Misses behavior that spans multiple identities, sources, or systems |
+| Deterministic IDs | Supports reproducible analysis and duplicate prevention | Incident identity changes when the associated alert set changes |
+| Shared-evidence incident grouping | Explicit and explainable relationships | Related behaviors without shared events may remain separate; transitive grouping can merge broad clusters |
+| SQLite and foreign keys | Local, dependency-light relational persistence | No distributed storage or enterprise-scale performance guarantees |
+| Transactional lifecycle history | Status and history are written together | No authenticated analyst identity or tamper-resistant audit log |
+| Static ATT&CK map | Transparent, reviewable annotations | Limited technique coverage; no automatic adversary attribution |
 
 ## Security boundaries
 
@@ -92,4 +136,4 @@ Only synthetic demonstration data is included. The current implementation does n
 
 ## Future architecture
 
-The planned incident management and SQLite persistence modules will sit behind the detection layer. A future dashboard will query stored events and alerts instead of embedding detection logic in presentation code. Reporting, MITRE ATT&CK mapping, detection evaluation, deployment, and continuous integration are planned, not implemented in the Phase 3 milestone.
+A planned SOC dashboard will call the existing analysis and storage interfaces rather than reproduce detection logic in presentation code. Detection evaluation, reporting, Docker deployment, and continuous integration remain planned. Live telemetry, authenticated users, and scalable persistence are outside the current MVP.

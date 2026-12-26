@@ -66,4 +66,4 @@ The ingestion test suite verifies all six normalized fields, UTC conversion, out
 
 ## Current limitations
 
-Only CSV authentication logs are supported. Data is held in memory. Duplicate IDs are checked per file by the loader, and across the full dataset by the unified detection pipeline. Hostnames and usernames are non-empty strings but are not normalized across identity domains or case variants. The code does not perform streaming, data enrichment, or persistent event storage.
+Only CSV authentication logs are supported. Data is held in memory. Duplicate IDs are checked per file by the loader, and across the full dataset by the unified detection pipeline. Hostnames and usernames are non-empty strings but are not normalized across identity domains or case variants. The ingestion module does not perform streaming, enrichment, or persistence itself. The separate `storage.py` module persists normalized events and related analysis objects in SQLite.
