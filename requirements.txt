@@ -1,0 +1,6 @@
+# Public Streamlit entry point; direct versions verified in CI run 52023395843.
+# Transitive dependencies are resolved by the installer, not fully locked.
+streamlit==1.69.0
+pandas==3.1.2
+plotly==6.9.0
+reportlab==4.5.1

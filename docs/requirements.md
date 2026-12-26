@@ -42,7 +42,7 @@ event normalization, brute-force detection, and automated tests.
 Threat Detection Engine is an educational security monitoring platform,
 not a production-ready enterprise SIEM.
 
-## Implementation status (Phase 7.4 milestone: first hosted CI run pending)
+## Implementation status (Phase 8 milestone: public demo prepared)
 
 | Requirement | Status | Implementation/evidence |
 |---|---|---|
@@ -59,7 +59,7 @@ not a production-ready enterprise SIEM.
 | FR-11 | Implemented within synthetic MVP scope | Labeled development fixture, scenario/rule confusion counts, precision, recall, F1, FPR, threshold sensitivity, error analysis, selected-experiment PDF and JSON reports; independent validation still required |
 | NFR-01 | In progress | Separate models, ingestion, configuration, windowing, detection, incident grouping, storage, technique mapping, analysis orchestration, workflow policy, evaluation, threshold study and presentation |
 | NFR-02 | Implemented within MVP scope | Validated configuration dataclasses |
-| NFR-03 | Implemented within MVP scope | 184 cases and 12 subtests passed in the full Windows regression; GitHub Actions Windows/Linux test matrix and Docker smoke job configured. First hosted run and automated browser testing remain pending |
-| NFR-04 | Partial | Virtual environment, development/dashboard extras, Dockerfile and Compose configuration with Python 3.11 and synthetic demo initialization. Docker image build, internal startup and HTTP health verified; exact dependency/image digest lock and host-browser check remain pending. |
+| NFR-03 | Implemented within MVP scope | 184 cases and 12 subtests passed locally and in both hosted OS jobs; Docker smoke job passed. Phase 8 local regression passed 192 cases and 12 subtests, including public-demo AppTest. Hosted CI and real-browser acceptance remain pending |
+| NFR-04 | Partial | Virtual environment, development/dashboard extras, Dockerfile and Compose configuration with Python 3.11 and synthetic demo initialization. Docker image build, internal startup and HTTP health verified. Direct Cloud dashboard dependencies pinned; transitive/image digest lock and host-browser check remain pending. |
 | NFR-05 | Implemented within MVP scope | Alert descriptions, time ranges, affected entities, evidence IDs, incident associations, ATT&CK annotations |
-| NFR-06 | Partial | Synthetic input, local-data/secret exclusion, parameterized SQL, database constraints, bounded uploads, separate batch databases, default-disabled local imports/status editing; no authentication or full privacy controls |
+| NFR-06 | Partial | Synthetic input, local-data/secret exclusion, parameterized SQL, database constraints, bounded uploads, separate batch databases, default-disabled local imports/status editing, separate synthetic-only public entry point with read-only database connections; no authentication or full privacy controls |

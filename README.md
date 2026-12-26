@@ -1,92 +1,104 @@
 # Threat Detection Engine
 
-**SIEM-inspired security monitoring, threat detection, and incident management**
+**An explainable Blue Team security monitoring and incident investigation prototype.**
 
-An educational Blue Team project that processes structured authentication logs, identifies suspicious activity with configurable rules, and groups evidence-linked alerts into investigation cases. The prototype focuses on explainable detection engineering and maintainable Python software.
+[![CI](https://github.com/MelissaPosluoglu/threat-detection-engine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MelissaPosluoglu/threat-detection-engine/actions/workflows/ci.yml)
 
-## Current implementation
+Python · SQLite · Streamlit · MITRE ATT&CK · ReportLab · Docker · GitHub Actions
 
-- CSV log ingestion, validation, and UTC normalization
-- Configurable brute-force and password spraying detection using sliding time windows
-- Correlation of brute-force alerts with subsequent successful logins
-- Deterministic alert IDs, severity classification, and traceable evidence
-- Incident grouping based on shared evidence
-- SQLite persistence and reconstruction of events, alerts, and incidents
-- Static MITRE ATT&CK technique mapping for detection rules
-- Interactive Streamlit dashboard with five investigation workspaces and a separate Evaluation page
-- Bounded CSV imports and isolated, content-addressed batch databases
-- Optional local incident editing with UTC status history and stale-action checks
-- On-demand PDF incident reports with scoped evidence, ATT&CK annotations and recorded status history
-- Paired evaluation PDF and JSON exports with configuration, metrics, experiment sensitivity, error analysis, and fixture fingerprint
-- Local Docker Compose demo with automatic synthetic database initialization, a dedicated SQLite volume, and disabled local-only inputs and status edits
-- GitHub Actions workflow for Windows/Linux regression tests and an isolated Docker smoke test (first hosted run pending)
-- Reproducible labeled synthetic evaluation, confusion matrices, threshold sensitivity and error analysis
-- Automated regression tests for ingestion, detection, incident handling, evaluation and presentation
+Threat Detection Engine turns structured authentication logs into evidence-linked alerts and investigation cases. It combines rule-based detection engineering, incident triage, a reproducible synthetic evaluation, and reporting in one SOC-inspired workspace. Every detection can be traced back to the authentication events that triggered it.
 
-## Architecture
+> An educational portfolio project, not a production SIEM. All bundled data is synthetic; an alert is a hypothesis, not proof of compromise.
+
+## Demonstration
+
+The application can be explored in two complementary modes:
+
+| Environment | What you can do |
+|---|---|
+| Local workspace | Import authorized CSVs, analyze batches, manage incident status, investigate evidence and export reports |
+| Public portfolio demo | Browse the bundled synthetic analysis, inspect detections, explore threshold sensitivity and download reports; no uploads or case status changes |
+
+The public entry point is prepared for Streamlit Community Cloud. Hosting and the public URL are pending verification. See [public demo setup](docs/public-demo.md).
+
+## What it does
+
+| Capability | Implementation |
+|---|---|
+| Ingestion | Structured CSV, validated inputs, normalized UTC timestamps and typed event records |
+| Detection | Configurable sliding-window rules for brute force and password spraying, with subsequent-login correlation |
+| Investigation | Deterministic identifiers, severity, shared-evidence incident grouping and potential ATT&CK techniques |
+| Persistence | SQLite transactions, evidence relationships, isolated imported batches and UTC status history |
+| Presentation | Overview, Analysis, Events, Alerts, Incidents and Evaluation |
+| Reporting | Selected-case PDF and paired evaluation PDF/JSON with reproducible experiment context |
+| Engineering | Automated tests, Windows/Linux CI, non-root Docker demo and detailed documentation |
+
+## How it works
 
 ```mermaid
-flowchart TD
-    A[Synthetic CSVs or enabled local imports] --> B[Log ingestion and validation]
-    B --> C[Normalized events]
-    C --> D[Detection and correlation engine]
-    D --> E[Evidence-linked alerts]
-    E --> F[Incident grouping]
-    E --> G[MITRE ATT&CK mapping]
-    C --> H[(SQLite)]
-    E --> H
-    F --> H
-    H --> I[Streamlit SOC dashboard]
-    I --> J[Local incident workflow]
-    J --> H
+flowchart LR
+    A[Synthetic or authorized local CSV] --> B[Validate and normalize]
+    B --> C[Detection and correlation]
+    C --> D[Evidence-linked alerts]
+    D --> E[Incident grouping]
+    B --> F[(SQLite)]
+    D --> F
+    E --> F
+    F --> G[SOC dashboard]
+    G --> H[Investigation and reports]
+    G -->|Local only| I[Case workflow]
+    I --> F
 ```
 
-The pipeline runs locally in batches. The dashboard calls the existing analysis and storage interfaces rather than reproducing detection logic. Distinct imported batches are not correlated across databases. The Evaluation page runs the same detector on separate labeled synthetic scenarios, compares rule decisions with ground truth and never writes to the incident databases.
+The independent evaluation pipeline runs the same detector on labeled synthetic scenarios, compares rule outcomes with known labels and produces confusion counts, metrics and threshold sensitivity. It does not write to operational databases or change the default detection settings. See the [architecture](docs/architecture.md) and [evaluation methodology](docs/evaluation.md).
 
-## Detection rules
+### Detection rules
 
-| Rule ID | Default heuristic | Severity | MITRE ATT&CK |
+| Rule | Default heuristic | Severity | MITRE ATT&CK |
 |---|---|---|---|
-| `AUTH-BRUTE-FORCE` | At least five failed authentications for the same source IP, username, and host within five minutes | High | [T1110.001 – Password Guessing](https://attack.mitre.org/techniques/T1110/001/) |
-| `AUTH-PASSWORD-SPRAYING` | Failed authentications against at least five distinct accounts from the same IP on the same host within five minutes | High | [T1110.003 – Password Spraying](https://attack.mitre.org/techniques/T1110/003/) |
-| `AUTH-POTENTIAL-COMPROMISE` | A successful login matches a preceding brute-force alert within a five-minute follow-up window | Critical | [T1078 – Valid Accounts](https://attack.mitre.org/techniques/T1078/) |
+| Brute force | ≥5 failed authentications for the same source IP, username and host within 5 minutes | High | [T1110.001 – Password Guessing](https://attack.mitre.org/techniques/T1110/001/) |
+| Password spraying | Failures across ≥5 distinct accounts from the same IP on the same host within 5 minutes | High | [T1110.003 – Password Spraying](https://attack.mitre.org/techniques/T1110/003/) |
+| Potential account compromise | Matching successful login follows a preceding brute-force alert within 5 minutes | Critical | [T1078 – Valid Accounts](https://attack.mitre.org/techniques/T1078/) |
 
-Thresholds and time windows are configurable. These rules and severity levels are educational design choices, not validated production policies. An alert indicates a suspicious pattern, not a confirmed attack.
+Thresholds and severity choices are educational heuristics, not validated production policy. ATT&CK mappings describe possible techniques, not confirmed adversary actions.
 
-## Getting started
+## Quick start
 
-Requirements: Python 3.11 or later and Git.
-
-### Install (Windows PowerShell)
+Python 3.11 and Git are recommended. Clone the repository and create a virtual environment.
 
 ```powershell
 git clone https://github.com/MelissaPosluoglu/threat-detection-engine.git
 cd threat-detection-engine
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -e ".[dev,dashboard]"
+python -m pip install -e ".[dev,dashboard]" -r requirements.txt
+python -m pip check
 ```
 
-On macOS/Linux, activate the virtual environment with `source .venv/bin/activate`.
+On macOS/Linux, activate the environment with `source .venv/bin/activate`.
 
-### Launch the dashboard
+### Explore the synthetic demo
+
+```powershell
+python -m streamlit run public_demo.py --server.address 127.0.0.1 --server.port 8502
+```
+
+Open [http://127.0.0.1:8502](http://127.0.0.1:8502). The demonstration creates a fresh temporary database on startup and immediately displays **17 events, 3 alerts and 2 Open incidents**.
+
+Suggested investigation:
+
+1. **Overview:** follow the relationships from evidence to detection rules to two cases.
+2. **Events / Alerts:** inspect the supporting authentication records.
+3. **Incidents:** examine the Critical case, ATT&CK techniques, evidence timeline and download its PDF.
+4. **Evaluation:** compare a temporary threshold trial to baseline and export the selected experiment as PDF or JSON.
+
+### Run the local analyst workspace
 
 ```powershell
 python -m streamlit run dashboard.py --server.address 127.0.0.1 --server.port 8502
 ```
 
-Open `http://127.0.0.1:8502`. On a fresh checkout, select **Analysis → Analyze sample logs** to create the demo database. The dashboard then opens Overview.
-
-| Workspace | Purpose |
-|---|---|
-| Overview | Review key counts, evidence-to-rule-to-incident relationships, authentication activity, and the incident queue. |
-| Analysis | Run the synthetic sample logs or an explicitly enabled local CSV import. |
-| Events | Search and filter records, inspect linked detections, and compare failed attempts by source. |
-| Alerts | Triage alerts by severity and inspect evidence timelines and ATT&CK mappings. |
-| Incidents | Investigate related alerts and evidence; review status history, export an incident PDF, and, when explicitly enabled, manage the case lifecycle. |
-| Evaluation | Examine synthetic confusion matrices, per-rule metrics, threshold sensitivity, incorrect decisions and changes from baseline; independent of stored analyses. |
-
-For trusted local development only, stop the server and optionally enable uploads and incident status editing before restarting:
+On a fresh checkout, use **Analysis → Analyze sample logs** to initialize the local database. For explicitly trusted local development only, stop the server, enable the options below, and restart:
 
 ```powershell
 $env:TDE_ENABLE_LOCAL_IMPORTS = "1"
@@ -94,230 +106,111 @@ $env:TDE_ENABLE_LOCAL_STATUS_EDITS = "1"
 python -m streamlit run dashboard.py --server.address 127.0.0.1 --server.port 8502
 ```
 
-Both options are disabled by default; incident editing also requires a configured loopback listener. These settings are not authentication. Keep uploads and editing disabled on any public demo. Never expose an editing-enabled local server through a proxy or tunnel. See [Dashboard usage and safety](docs/dashboard.md).
+These flags are not authentication. Never expose the local workspace through a public proxy or tunnel. Distinct imported batches are isolated and never correlated with one another. See [dashboard usage](docs/dashboard.md) and [incident workflow](docs/incident-workflow.md).
 
-### Run the sample analysis with Python instead
+### Optional: Docker
 
-```powershell
-@'
-from threat_detection_engine.analysis import analyze_log_files, persist_analysis
-from threat_detection_engine.storage import load_analysis
-
-result = analyze_log_files([
-    "data/samples/authentication.csv",
-    "data/samples/password_spraying.csv",
-])
-database_path = "data/local/threat_detection_engine.db"
-persist_analysis(database_path, result)
-events, alerts, incidents = load_analysis(database_path)
-print(f"Stored events: {len(events)}")
-print(f"Stored alerts: {len(alerts)}")
-print(f"Stored incidents: {len(incidents)}")
-'@ | python -
-```
-
-Expected results when using a fresh database and the supplied synthetic datasets:
-
-| Metric | Value |
-|---|---:|
-| Authentication events | 17 |
-| Security alerts | 3 |
-| Security incidents | 2 |
-| High-severity incidents | 1 |
-| Critical-severity incidents | 1 |
-
-The brute-force and potential account-compromise alerts share evidence and form one Critical incident. The password spraying alert forms a separate High incident. New cases start as Open. Re-running the same analysis preserves existing statuses and does not duplicate identical records; databases containing other analyses may have different totals.
-
-### Reproduce the synthetic detection evaluation
+With a running Linux-container Docker Engine **28 or later** and Docker Compose v2:
 
 ```powershell
-python -m threat_detection_engine.evaluation
-python -m threat_detection_engine.evaluation_study
+docker compose up --build -d
+docker compose ps
 ```
 
-The independent development fixture contains 24 scenarios, 137 authentication events and 72 binary scenario/rule decisions. At the default settings:
+Open [http://127.0.0.1:8503](http://127.0.0.1:8503). The isolated container seeds a dedicated synthetic volume and disables uploads and case edits. Stop it with `docker compose down` (the named volume is retained).
 
-| Scope | TP | FP | FN | TN | Precision | Recall | F1 | FPR |
+The Docker image build, internal startup and HTTP health were verified locally and in CI. A published-port browser check on an updated local Docker Engine remains pending. See [container deployment](docs/deployment.md).
+
+## Sample investigation
+
+| Events | Alerts | Incidents | Example detections |
+|---:|---:|---:|---|
+| 17 | 3 | 2 | Brute force + potential account compromise (one Critical incident); password spraying (one High incident) |
+
+Both incidents start Open in a fresh database. Re-running the local sample analysis does not duplicate identical records or reset existing case statuses.
+
+## Detection evaluation
+
+The bundled development fixture contains **24 scenarios, 137 events and 72 binary scenario/rule decisions**. Baseline results:
+
+| Rule | TP | FP | FN | TN | Precision | Recall | F1 | FPR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Brute force | 8 | 2 | 1 | 13 | 80.00% | 88.89% | 84.21% | 13.33% |
 | Password spraying | 5 | 1 | 1 | 17 | 83.33% | 83.33% | 83.33% | 5.56% |
 | Account compromise | 2 | 2 | 3 | 17 | 50.00% | 40.00% | 44.44% | 10.53% |
 | **Micro-average** | **15** | **5** | **5** | **47** | **75.00%** | **75.00%** | **75.00%** | **9.62%** |
 
-The study varies one configuration factor at a time (15 displayed trials, 13 unique configurations) without changing operational defaults. These descriptive results characterize a small, deliberately designed synthetic development fixture, not real-world detection accuracy or a production threshold recommendation. See [evaluation methodology and results](docs/evaluation.md).
+The threshold study contains 15 displayed trials (13 unique configurations), varying one factor at a time. It demonstrates false-positive/false-negative trade-offs and dependency between the brute-force and compromise rules.
 
-### Export an incident report
+These are descriptive results for a deliberately designed synthetic development fixture. They are **not real-world detection accuracy**, independent validation or a production threshold recommendation.
 
-In **Incidents**, select one case, expand **Export incident report (PDF)**, choose **Prepare PDF report**, then download it. Reports contain only the selected case's linked records and are generated in memory from a consistent read-only database snapshot. Status editing is not required.
+```powershell
+python -m threat_detection_engine.evaluation
+python -m threat_detection_engine.evaluation_study
+```
 
-Alternatively, list the stored case identifiers and export one by its full ID:
+## Reporting
+
+Prepare a selected-case PDF from **Incidents**, or a paired PDF/JSON snapshot of the selected experiment from **Evaluation**. Both use UTC timestamps and the report data are scoped to the current selection. Evaluation exports contain the fixture fingerprint, precise settings, comparison and incorrect decisions.
+
+CLI examples (use new output filenames):
 
 ```powershell
 python -m threat_detection_engine.reporting --list
-# Replace <INCIDENT-ID> with the complete identifier from the list.
 python -m threat_detection_engine.reporting --incident "<INCIDENT-ID>" --output data/local/reports/incident.pdf
-```
-
-The reporting or dashboard dependency extra installs ReportLab; the development extra also includes the PDF reader used in tests. Choose a new output file for each CLI export (existing files are not overwritten). Keep exports of imported logs outside Git and share them only with authorized recipients. See [incident reporting](docs/reporting.md).
-
-### Export an evaluation report
-
-Open **Evaluation**, choose the experiment factor, threshold and metric scope, then expand **Export evaluation report (PDF / JSON)**. Select **Prepare evaluation report** and download either format. Both files describe the same UTC snapshot, including the selected settings, baseline comparison, confusion counts, sensitivity results and all incorrect decisions in scope.
-
-The CLI supports the same bundled fixture independently of any stored incident databases:
-
-```powershell
 python -m threat_detection_engine.evaluation_reporting --output data/local/reports/evaluation.pdf
 python -m threat_detection_engine.evaluation_reporting --output data/local/reports/evaluation.json
 ```
 
-See [evaluation reporting](docs/evaluation-reporting.md) for parameters and interpretation.
+See [incident reporting](docs/reporting.md) and [evaluation reporting](docs/evaluation-reporting.md).
 
-### Run the isolated container demo
-
-With a running Linux-container Docker Engine (28 or later) and Docker Compose v2:
+## Quality and verification
 
 ```powershell
-docker compose config
-docker compose up --build -d
-docker compose ps
+python -m pytest -q
 ```
 
-Open [http://127.0.0.1:8503](http://127.0.0.1:8503). A separate named volume receives the automatically generated synthetic analysis (17 events, 3 alerts, 2 incidents). No host database or private CSV is copied or mounted. Both local-only feature flags are disabled. The original Python/Streamlit workflow remains available on port 8502.
+The [verified Phase 7 CI run](https://github.com/MelissaPosluoglu/threat-detection-engine/actions/runs/52023395843) passed the full regression on both Windows and Linux: **184 cases and 12 subtests** on each OS, plus dependency checks, the evaluation CLI and an isolated Docker smoke test (HTTP 200, synthetic counts, non-root identity, capabilities, NoNewPrivs, Seccomp and PDF/JSON export). Phase 8 local Windows verification: **192 tests and 12 subtests passed**, including all eight public-demo tests. The new hosted regression and deployment remain pending.
 
-```powershell
-docker compose down
-```
+Test counts are software verification evidence, not a detection-accuracy score. See [testing](docs/testing.md) and [CI](docs/ci.md).
 
-Stopping the container retains its dedicated volume. See [local container deployment](docs/deployment.md) for verification, boundaries and troubleshooting. The image build, internal startup and HTTP health check have been verified on Docker Desktop without publishing ports. A host-browser test on an updated Docker Engine remains pending.
-
-### Continuous integration
-
-The [CI workflow](.github/workflows/ci.yml) runs the full Python test suite on GitHub-hosted Windows and Linux runners using Python 3.11. Once both jobs succeed, a separate Linux job builds the demo image, checks internal HTTP health, validates demo data and container security settings, and verifies baseline PDF/JSON exports without publishing ports. The first hosted run must still be confirmed in the repository's Actions tab. See [CI verification and design](docs/ci.md).
-
-### Run automated tests
-
-```powershell
-python -m pytest -v
-```
-
-Latest reported full Windows verification, after Docker initialization tests (26 December 2026): **184 passed, 12 subtests passed** in 8.32s. The Docker Desktop internal smoke check subsequently reported a healthy container and HTTP 200 on 27 December. The hosted CI workflow is configured but its first run remains to be confirmed. See [Testing and verification](docs/testing.md). Test pass counts are not real-world detection accuracy measurements.
-
-## Repository structure
+## Repository layout
 
 ```text
 threat-detection-engine/
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-├── .dockerignore
-├── Dockerfile
-├── compose.yaml
-├── .streamlit/
-│   └── config.toml
-├── dashboard_assets/
-│   ├── evaluation.css
-│   └── styles.css
-├── dashboard.py
-├── dashboard_evaluation.py
-├── dashboard_reporting.py
-├── dashboard_evaluation_reporting.py
-├── data/
-│   ├── evaluation/
-│   │   ├── events.csv
-│   │   └── scenarios.csv
-│   └── samples/
-│       ├── authentication.csv
-│       └── password_spraying.csv
-├── docs/
-│   ├── architecture.md
-│   ├── dashboard.md
-│   ├── detection.md
-│   ├── evaluation.md
-│   ├── incident-management.md
-│   ├── incident-workflow.md
-│   ├── ingestion.md
-│   ├── reporting.md
-│   ├── evaluation-reporting.md
-│   ├── deployment.md
-│   ├── ci.md
-│   ├── requirements.md
-│   └── testing.md
-├── scripts/
-│   └── generate_evaluation_fixture.py
-├── threat_detection_engine/
-│   ├── __init__.py
-│   ├── analysis.py
-│   ├── attack_mapping.py
-│   ├── config.py
-│   ├── detection.py
-│   ├── evaluation.py
-│   ├── evaluation_study.py
-│   ├── incident_workflow.py
-│   ├── incidents.py
-│   ├── ingestion.py
-│   ├── models.py
-│   ├── reporting.py
-│   ├── evaluation_reporting.py
-│   ├── demo.py
-│   ├── storage.py
-│   └── windowing.py
-├── tests/
-│   ├── test_analysis.py
-│   ├── test_attack_mapping.py
-│   ├── test_dashboard_evaluation.py
-│   ├── test_detection.py
-│   ├── test_evaluation.py
-│   ├── test_evaluation_study.py
-│   ├── test_incident_workflow.py
-│   ├── test_incidents.py
-│   ├── test_ingestion.py
-│   ├── test_reporting.py
-│   ├── test_evaluation_reporting.py
-│   ├── test_demo.py
-│   └── test_storage.py
-├── .gitignore
-├── pyproject.toml
-└── README.md
+├── dashboard.py                  # Local SOC workspace
+├── public_demo.py                # Synthetic-only public entry point
+├── dashboard_evaluation.py       # Evaluation workspace
+├── dashboard_*reporting.py       # Report preparation and downloads
+├── dashboard_assets/             # Presentation styles
+├── threat_detection_engine/      # Detection, ingestion, persistence,
+│                                 # workflow, evaluation and reporting
+├── data/samples/                 # Synthetic investigation dataset
+├── data/evaluation/              # Labeled synthetic evaluation fixture
+├── scripts/                      # Fixture generation
+├── tests/                        # Automated verification
+├── docs/                         # Design and usage documentation
+├── .github/workflows/ci.yml
+├── .streamlit/config.toml
+├── Dockerfile / compose.yaml
+├── requirements.txt
+└── pyproject.toml
 ```
 
-The demo and imported batch databases are stored under the ignored `data/local/` directory, not in version control.
+Local databases and generated reports under `data/local/` are excluded from Git.
 
 ## Documentation
 
-- [Software requirements and implementation status](docs/requirements.md)
-- [Architecture and design decisions](docs/architecture.md)
-- [Log ingestion and normalization](docs/ingestion.md)
-- [Detection and correlation engine](docs/detection.md)
-- [Incident management, persistence, and ATT&CK](docs/incident-management.md)
-- [Dashboard usage, CSV import and data isolation](docs/dashboard.md)
-- [Local incident workflow and audit history](docs/incident-workflow.md)
-- [Detection evaluation and threshold sensitivity study](docs/evaluation.md)
-- [Incident reporting and PDF export](docs/reporting.md)
-- [Evaluation PDF and JSON reporting](docs/evaluation-reporting.md)
-- [Local container deployment](docs/deployment.md)
-- [Continuous integration](docs/ci.md)
-- [Testing and verification](docs/testing.md)
-
-## Roadmap
-
-| Phase | Status |
+| Area | References |
 |---|---|
-| 1. Project setup and requirements | Completed |
-| 2. Log ingestion and normalization | Completed |
-| 3. Detection and correlation engine | Completed |
-| 4. Incident management, SQLite persistence, and ATT&CK mapping | Completed (educational MVP) |
-| 5. Interactive SOC dashboard and local case workflow | Completed (educational MVP) |
-| 6. Detection evaluation | Implemented (synthetic development fixture) |
-| 7. Reporting, Docker, and CI | In progress (reporting and internal Docker smoke test verified; CI configured, hosted run and container browser test pending) |
-| 8. Portfolio documentation and demonstration | Planned |
+| Design | [Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) |
+| Detection | [Ingestion](docs/ingestion.md) · [Detection rules](docs/detection.md) · [Incident management](docs/incident-management.md) |
+| Analyst workspace | [Dashboard](docs/dashboard.md) · [Incident workflow](docs/incident-workflow.md) · [Incident reports](docs/reporting.md) |
+| Evaluation | [Methodology](docs/evaluation.md) · [Evaluation reports](docs/evaluation-reporting.md) |
+| Deployment | [Public demo](docs/public-demo.md) · [Docker](docs/deployment.md) · [CI](docs/ci.md) · [Testing](docs/testing.md) |
 
-The core uses Python and its standard-library SQLite interface. Pytest is used for testing. Streamlit, Pandas, and Plotly provide the interactive workspace; ReportLab provides PDF export. Docker Compose has been built and internally smoke-tested for a local synthetic demo. The GitHub Actions workflow is configured. A first hosted CI run, an updated-engine container browser check, and a public synthetic-data demonstration remain pending.
+## Scope and limitations
 
-## Security and ethical scope
+This educational, batch-oriented prototype does not provide live telemetry, authenticated multi-user access, tamper-proof audit history, automatic remediation, production-scale performance or validated real-world detection accuracy. The public entry point is synthetic-only, read-only after initialization, and is not an environment for production logs. No active scanning, attack execution or blocking is performed.
 
-The project is intended for defensive education and controlled experiments. All included logs are synthetic. Do not publish production logs, credentials, personal information, or other sensitive security data. The project performs no active scanning, attack execution, blocking, or automated remediation.
-
-## Limitations
-
-This is a local, batch-oriented prototype, not a production-ready SIEM. It does not provide live telemetry ingestion, an authenticated multi-user interface, real-world detection evaluation, or enterprise-scale performance guarantees. Local status history is not tamper-proof and does not identify an authenticated analyst. Incident grouping depends on shared evidence; incident identity changes if the associated alert set changes. ATT&CK annotations represent hypotheses, not confirmed adversary actions. The thresholds and severity policy require operational calibration. A public demonstration is not yet deployed.
+The project prioritizes traceable detection logic, transparent evaluation and software engineering over claims of operational effectiveness. Independent validation and production controls are future work.

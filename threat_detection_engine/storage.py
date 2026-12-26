@@ -109,6 +109,16 @@ def connect_database(
     return connection
 
 
+def connect_readonly_database(database_path: str | Path) -> sqlite3.Connection:
+    """Open an existing database via a read-only SQLite URI; never create it."""
+    path = Path(database_path).resolve()
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    connection = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
 def initialize_database(
     database_path: str | Path,
 ) -> None:
@@ -444,7 +454,7 @@ def load_analysis(
     if not Path(database_path).is_file():
         raise FileNotFoundError(database_path)
 
-    with closing(connect_database(database_path)) as connection:
+    with closing(connect_readonly_database(database_path)) as connection:
         with connection:
             connection.execute("BEGIN")
 
@@ -472,8 +482,7 @@ def load_incident_snapshot(database_path: str | Path, incident_id: str):
     if not path.is_file():
         raise FileNotFoundError(path)
 
-    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as connection:
-        connection.row_factory = sqlite3.Row
+    with closing(connect_readonly_database(path)) as connection:
         with connection:
             connection.execute("BEGIN")
             events, alerts, incidents = _read_analysis(connection)
@@ -595,7 +604,7 @@ def load_status_history(
 ) -> list[dict]:
     """Return recorded status changes for an incident."""
 
-    with closing(connect_database(database_path)) as connection:
+    with closing(connect_readonly_database(database_path)) as connection:
         return _read_status_history(connection, incident_id)
 
 

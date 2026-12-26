@@ -25,11 +25,11 @@ The two operating-system jobs run in parallel with fail-fast disabled, so a fail
 
 These checks reduce risk and improve regression detection. They do not prove the absence of vulnerabilities, authenticate users, provide exact dependency locking or validate public deployment. The internal health endpoint is not a substitute for browser end-to-end testing.
 
-## First hosted run
+## Verification and inspecting future runs
 
 After verifying the staged changes, commit and push to the repository. Open its **Actions** tab, choose the **CI** workflow and open the new run. Inspect both Python matrix jobs and the Docker job. A successful run should show the full test suite passing on each OS, then a healthy container, internal HTTP 200, correct security settings, correct sample counts, and verified evaluation exports. When a job fails, inspect the failed step and relevant log before changing code or configuration.
 
-The latest local Windows pytest run reported 184 passing cases and 12 subtests. CI uses the current source test suite rather than hardcoding that count. An internal Docker smoke test succeeded locally. At implementation time, YAML parsing, workflow structure, pinned commit references, Bash syntax and embedded Python syntax were checked; the first hosted run remains unverified.
+The [first hosted run (52023395843)](https://github.com/MelissaPosluoglu/threat-detection-engine/actions/runs/52023395843) completed successfully for commit `663086c`. Both operating-system jobs passed 184 cases and 12 subtests, dependency checks and the evaluation CLI. The Docker job passed internal HTTP and health, UID/GID, capability and security checks, 17/3/2 synthetic records, and baseline evaluation PDF/JSON generation. The Phase 8 update installs the pinned direct public-demo dependencies in the matrix and introduces public-demo isolation and AppTest coverage; its new run remains pending. CI uses the current suite rather than hardcoding a count.
 
 ## Official references
 

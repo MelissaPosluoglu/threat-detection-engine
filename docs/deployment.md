@@ -50,7 +50,7 @@ If initialization fails because the sample data or schema has legitimately chang
 - The image uses the Python 3.11 slim base and installs the existing dashboard extra. The container runs as UID/GID 10001, not root. Compose drops Linux capabilities and uses no-new-privileges. There is no host directory mount.
 - The engine only publishes to host loopback in the provided Compose file. Docker documentation notes a localhost port publishing caveat on Engine releases before 28.0.0. No user authentication, TLS or public access controls are provided. Do not expose this service through a tunnel, proxy, or public network.
 - The container has an HTTP liveness check for Streamlit, not an end-to-end UI test. The seed/verification command runs before the server starts.
-- The base image tag and dependency ranges are not immutable locks. A rebuild may resolve newer compatible packages. This is a more repeatable environment, not a byte-for-byte reproducible image. Exact version locking, dependency vulnerability scanning and public deployment hardening remain separate tasks. The [CI workflow](ci.md) is configured but its first hosted run remains pending.
+- The base image tag and dependency ranges are not immutable locks. A rebuild may resolve newer compatible packages. This is a more repeatable environment, not a byte-for-byte reproducible image. Exact version locking, dependency vulnerability scanning and public deployment hardening remain separate tasks. The [first hosted CI run](ci.md) passed, including the isolated Docker smoke test. The separate public entry point is documented in [public demo](public-demo.md).
 
 ## Verification status
 

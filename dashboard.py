@@ -1148,7 +1148,7 @@ def render_history(incident, database_path):
     section("Recorded status transitions", "Audit history · UTC")
     try:
         history = load_status_history(database_path, incident.incident_id)
-    except sqlite3.Error:
+    except (OSError, sqlite3.Error):
         st.warning("Status history could not be loaded.")
         return
     if not history:
@@ -1304,7 +1304,10 @@ def incident_focus_html(incident):
 
 def local_status_editing_available():
     """Evaluate the server-side switch on each render and write callback."""
-    return local_status_edits_enabled(os.environ, st.get_option("server.address"))
+    return (
+        not st.session_state.get("_public_demo", False)
+        and local_status_edits_enabled(os.environ, st.get_option("server.address"))
+    )
 
 
 STATUS_ACTION_LABELS = {
@@ -1320,6 +1323,10 @@ def commit_incident_status(identifier, incident_id, expected_status, new_status)
 
     def notice(kind, message):
         st.session_state["incident_status_notice"] = (current_identifier, kind, message)
+
+    if st.session_state.get("_public_demo", False):
+        notice("warning", "Status editing is disabled in the public demo.")
+        return
 
     if current_identifier != identifier:
         notice("warning", "The selected dataset changed. No status was saved.")
@@ -1474,8 +1481,10 @@ def incidents_view(events, alerts, incidents, database_path, *, status_edits_ena
                     st.code(incident.incident_id, language=None, wrap_lines=True)
 
 
-def available_databases(local_imports_enabled):
-    """Expose the demo database and only explicitly enabled local imports."""
+def available_databases(local_imports_enabled, *, public_database=None):
+    """In public mode, never enumerate or expose any local database."""
+    if public_database is not None:
+        return {"demo": public_database}
     databases = {"demo": DATABASE_PATH}
     if local_imports_enabled:
         for path in sorted(IMPORTS_DIRECTORY.glob("batch-*.db")):
@@ -1524,29 +1533,36 @@ def analysis_pipeline_html():
     )
 
 
-def analysis_demo_html():
+def analysis_demo_html(*, public_demo=False):
     """Present the actual bundled CSV inputs without fabricating results."""
     files = "".join(
         '<li class="analysis-demo-file"><span class="analysis-file-icon" aria-hidden="true">CSV</span>'
         f'<span class="analysis-file-name">{safe(path.name)}</span></li>'
         for path in SAMPLE_FILES
     )
+    intro = ("Explore a precomputed synthetic authentication analysis." if public_demo
+             else "Run the detection pipeline on synthetic authentication events.")
+    note = ("The public demo is initialized automatically in an isolated temporary database. "
+            "Its stored analysis is read-only." if public_demo
+            else "Results are saved to the demo database. Repeat runs keep existing incident statuses and avoid duplicate records.")
     return (
         '<div class="analysis-demo-intro">'
         '<h2>Explore the sample logs</h2>'
-        '<p>Run the detection pipeline on synthetic authentication events.</p>'
+        f'<p>{safe(intro)}</p>'
         '</div><div class="analysis-demo-count">'
         f'<strong>{len(SAMPLE_FILES)}</strong><span>included CSV files · one analysis batch</span>'
         '</div><ul class="analysis-demo-files">'
         + files
-        + '</ul><p class="analysis-demo-note">Results are saved to the demo database. '
-        'Repeat runs keep existing incident statuses and avoid duplicate records.</p>'
+        + f'</ul><p class="analysis-demo-note">{safe(note)}</p>'
     )
 
 
-def analysis_view(local_imports_enabled):
+def analysis_view(local_imports_enabled, *, public_demo=False):
+    # The public entry point cannot enable uploads, even if a local opt-in exists.
+    local_imports_enabled = local_imports_enabled and not public_demo
     with st.container(key="analysis_workspace"):
-        heading("Run analysis", "Import authentication logs and turn linked evidence into investigation cases.")
+        heading("Run analysis", "Explore the analysis pipeline and synthetic sample logs." if public_demo
+                else "Import authentication logs and turn linked evidence into investigation cases.")
         st.html(analysis_pipeline_html())
 
         import_col, demo_col = st.columns([1.25, 1], gap="medium")
@@ -1566,7 +1582,10 @@ def analysis_view(local_imports_enabled):
                     f'<div><strong>{MAX_BATCH_EVENTS:,}</strong><span>events max.</span></div>'
                     '</div>'
                 )
-                if not local_imports_enabled:
+                if public_demo:
+                    st.info("Public demo: CSV uploads are disabled. The bundled synthetic dataset is the only data source.")
+                    supporting_text("Run the local version to analyze your own authorized logs.")
+                elif not local_imports_enabled:
                     st.info("CSV imports are available only in explicitly enabled local sessions. You can still run the synthetic sample logs.")
                     supporting_text("For local development, set TDE_ENABLE_LOCAL_IMPORTS=1 before starting Streamlit.")
                 else:
@@ -1602,8 +1621,11 @@ def analysis_view(local_imports_enabled):
 
         with demo_col:
             with st.container(key="analysis_demo"):
-                st.html(analysis_demo_html())
-                if st.button("Analyze sample logs", type="primary", width="stretch"):
+                st.html(analysis_demo_html(public_demo=public_demo))
+                if public_demo:
+                    st.button("Explore sample results", type="primary", width="stretch",
+                              on_click=navigate_page, args=("Overview",))
+                elif st.button("Analyze sample logs", type="primary", width="stretch"):
                     try:
                         with st.spinner("Running detection and incident grouping…"):
                             result = analyze_log_files(SAMPLE_FILES)
@@ -1642,7 +1664,7 @@ def navigate_page(name):
     st.session_state["workspace_page"] = name
 
 
-def main():
+def main(*, public_demo_factory=None):
     st.set_page_config(
         page_title="Threat Detection Engine",
         page_icon=":material/security:",
@@ -1651,8 +1673,20 @@ def main():
     )
     st.markdown("<style>" + STYLESHEET.read_text(encoding="utf-8") + "\n" + EVALUATION_STYLESHEET.read_text(encoding="utf-8") + "</style>", unsafe_allow_html=True)
 
-    local_imports_enabled = os.environ.get("TDE_ENABLE_LOCAL_IMPORTS") == "1"
-    databases = available_databases(local_imports_enabled)
+    public_demo = public_demo_factory is not None
+    st.session_state["_public_demo"] = public_demo
+    public_database = None
+    if public_demo:
+        try:
+            public_resource = public_demo_factory()
+            public_database = public_resource.database_path
+            if not isinstance(public_database, Path) or not public_database.is_file():
+                raise ValueError("Synthetic demo database is unavailable")
+        except (OSError, sqlite3.Error, ValueError, KeyError):
+            st.error("The synthetic demonstration could not be initialized. Please reload later.")
+            st.stop()
+    local_imports_enabled = not public_demo and os.environ.get("TDE_ENABLE_LOCAL_IMPORTS") == "1"
+    databases = available_databases(local_imports_enabled, public_database=public_database)
     pending = st.session_state.pop("_pending_analysis", None)
     if pending in databases:
         st.session_state["selected_database"] = pending
@@ -1700,7 +1734,7 @@ def main():
                 identifier = st.selectbox(
                     "Stored analysis",
                     list(databases),
-                    format_func=database_label,
+                    format_func=(lambda _: "Synthetic demo") if public_demo else database_label,
                     key="selected_database",
                     label_visibility="collapsed",
                 )
@@ -1709,6 +1743,9 @@ def main():
             if st.button("↻ Reload", width="stretch"):
                 st.session_state.pop(EXPORT_STATE_KEY, None)
                 st.session_state.pop(EVALUATION_EXPORT_STATE_KEY, None)
+
+    if public_demo:
+        st.caption("Public demonstration · Synthetic data only · Read-only investigations · Evaluation and exports available")
 
     notice = st.session_state.pop("analysis_notice", None)
     if notice:
@@ -1723,7 +1760,7 @@ def main():
     # Analysis remains available even before the initial database exists.
     if page == "Analysis":
         with st.container(key="workspace_detail"):
-            analysis_view(local_imports_enabled)
+            analysis_view(local_imports_enabled, public_demo=public_demo)
         return
 
     # Evaluation uses only the bundled labeled fixture, not a stored dataset.
@@ -1755,7 +1792,7 @@ def main():
             else:
                 incidents_view(
                     events, alerts, incidents, database_path,
-                    status_edits_enabled=local_status_editing_available(),
+                    status_edits_enabled=not public_demo and local_status_editing_available(),
                 )
 
 

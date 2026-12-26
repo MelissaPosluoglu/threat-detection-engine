@@ -100,8 +100,10 @@ Report data are read in one SQLite read-only transaction. Only linked alert and 
 
 ## Public demo boundary
 
-The current dashboard is designed for local, trusted use. The import flag is an environment opt-in, not authentication or a loopback check. The separate editing flag also requires a configured loopback listener. Neither is an authorization mechanism for a shared service. Keep both disabled for a public demonstration and use only the bundled synthetic data. Do not expose a locally editing-enabled server through a proxy or tunnel.
+Use the separate `public_demo.py` entry point for hosting. Its startup creates a fresh temporary synthetic database from bundled sample CSVs, without accessing the developer's local or imported databases. Uploads and incident status changes are disabled even when local opt-ins are present. The Analysis page explains the pipeline and navigates to the already generated results instead of writing to shared storage. Filtering, evidence investigation, Evaluation, and report preparation remain available. See [public demo](public-demo.md).
 
-Local databases and secrets must remain outside version control. Authentication, user-level data isolation, retention controls, tamper-resistant audit history and deployment hardening are not implemented. A dedicated local container configuration initializes only the bundled synthetic data. The image build and internal server health have been verified; the published-port container browser check and public demo hosting remain pending. See [local container deployment](deployment.md).
+The original `dashboard.py` remains intended for trusted local development. Its import flag is an environment opt-in, not authentication or a loopback check; the editing flag separately requires a configured loopback listener. Neither is authorization for a shared service. Do not expose the local workspace through a public proxy or tunnel.
+
+Local databases and secrets must remain outside Git. Authentication, user-level data isolation for real logs, retention controls, tamper-resistant audit history and comprehensive deployment hardening are not implemented. The Docker image build, internal health and first hosted CI run have been verified; the published-port container browser check and public hosting remain pending.
 
 See [testing and verification](testing.md) for the current automated and manual evidence.

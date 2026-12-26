@@ -36,7 +36,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install project and test dependencies
-        run: python -m pip install -e ".[dev,dashboard]"
+        run: python -m pip install -e ".[dev,dashboard]" -r requirements.txt
 
       - name: Check dependency consistency
         run: python -m pip check

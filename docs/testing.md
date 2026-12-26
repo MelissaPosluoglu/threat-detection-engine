@@ -2,19 +2,19 @@
 
 ## Test environment
 
-Pytest is installed through the development extra in `pyproject.toml`. The latest reported local Phase 6 backend milestone used Windows, Python 3.11.0, and Pytest 9.2.0.
+Pytest is installed through the development extra in `pyproject.toml`. The reported local Phase 7 milestone used Windows, Python 3.11.0, and Pytest 9.2.0.
 
 ```powershell
 python -m pip install -e ".[dev,dashboard]"
 python -m pytest -v
 ```
 
-## Latest reported verification
+## Verified Phase 7 baseline
 
-On 26 December 2026, the full local test run after the Docker initialization update reported:
+On 27 December 2026, the full local test run after the CI update reported:
 
 ```text
-184 passed, 12 subtests passed in 8.32s
+184 passed, 12 subtests passed in 6.26s
 ```
 
 Runtime is environment-specific and is not a performance benchmark. Parametrized tests count each generated case separately.
@@ -34,7 +34,7 @@ Runtime is environment-specific and is not a performance benchmark. Parametrized
 | `test_reporting.py` | 17 | Scoped snapshot, read-only export, isolated history, UTC, PDF content and pagination, text escaping, export bounds, CLI and simulated dashboard controls |
 | `test_evaluation_reporting.py` | 16 | Metric scope, fingerprint, baseline comparison, undefined values, PDF and JSON consistency, CLI and simulated download state |
 | `test_demo.py` | 7 | Fresh sample initialization, idempotency, lifecycle preservation, unrelated/invalid database rejection, missing sample and CLI |
-| **Total** | **184** | Latest full Windows regression: all 184 passing cases and 12 subtests. |
+| **Total** | **184** | Phase 7 full Windows regression: all 184 passing cases and 12 subtests. |
 
 ## Phase 4 test design
 
@@ -107,7 +107,7 @@ The two synthetic sample reports were generated, parsed and visually inspected. 
 
 ## What the tests do not establish
 
-The suite verifies behavior for defined cases. It does not establish full branch coverage, absence of vulnerabilities, operational readiness, or real-world detection accuracy. CI is configured but the first hosted run has not yet been observed. There is no full automated browser test suite.
+The suite verifies behavior for defined cases. It does not establish full branch coverage, absence of vulnerabilities, operational readiness, or real-world detection accuracy. The first hosted CI run passed; public-demo changes require a new regression. There is no full automated browser test suite.
 
 Additional edge cases worth testing include repeated timestamp ties, IPv6 normalization, malformed CSV quoting, exact follow-up time boundaries, overlapping analysis batches with changing incident membership, and larger datasets.
 
@@ -140,4 +140,14 @@ The seven demo tests and all 117 available local unittest cases passed. Compose 
 
 The GitHub Actions workflow is configured at `.github/workflows/ci.yml`. It runs the complete test suite and the evaluation CLI on Windows and Linux, then builds and exercises a fresh Docker container internally on a Linux runner. It checks container health, HTTP, demo data, non-root UID/GID, local-only flags, capabilities, NoNewPrivs, Seccomp and baseline PDF/JSON exports. The job removes only its disposable CI resources.
 
-The configuration, SHA pins, Bash syntax and embedded Python syntax were checked locally. No new Python test cases were introduced by this workflow update. The first hosted CI run is still to be confirmed from the repository's Actions tab, and the HTTP smoke test does not constitute a full browser test. See [CI](ci.md).
+The configuration, SHA pins, Bash syntax and embedded Python syntax were checked locally. No new Python test cases were introduced by this workflow update. The [first hosted CI run](https://github.com/MelissaPosluoglu/threat-detection-engine/actions/runs/52023395843) for commit `663086c` passed: 184 test cases and 12 subtests on Windows and Linux, plus the isolated Docker smoke test. The HTTP smoke test does not constitute a full browser test. See [CI](ci.md).
+
+
+## Phase 8 public demo verification
+
+```powershell
+python -m pytest tests/test_public_demo.py -v
+python -m pytest -q
+```
+
+Eight additional tests verify fresh synthetic data, isolation from a developer's existing database and imported batches, independent temporary resources and cleanup, missing sample failure, read-only database access, unchanged incident export/history, and the Streamlit public-mode UI with local opt-ins enabled. The seven backend cases passed in the verification environment; the AppTest needs the dashboard dependencies (not installed there). The original 117 available unittest cases also passed with the updated implementation. All eight public-demo tests passed on Windows in 10.22 seconds. The full regression passed 192 cases and 12 subtests in 14.28 seconds. The local browser displayed the expected synthetic data. Hosted CI and live Cloud verification remain pending. See [public demo](public-demo.md). AppTest is not an end-to-end browser test.

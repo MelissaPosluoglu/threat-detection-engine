@@ -57,6 +57,8 @@ flowchart LR
 | `Dockerfile`, `compose.yaml`, `.dockerignore` | Local non-root container, explicit build inputs, synthetic-only startup, dedicated volume and loopback port publishing |
 | `.github/workflows/ci.yml` | GitHub-hosted Windows/Linux regression jobs, followed by isolated Docker build and smoke test |
 | `dashboard.py` | Navigation, filters, selected dataset, evidence inspection and local actions |
+| `public_demo.py` | Separate synthetic-only entry point; cached temporary SQLite database, no uploads or status editing |
+| `requirements.txt` | Direct public dashboard dependency pins from the successful CI environment |
 | `dashboard_assets/styles.css` and `.streamlit/config.toml` | Layout, theme, local server and upload configuration |
 | `dashboard_assets/evaluation.css` | Scoped Evaluation page presentation |
 | `data/samples/` | Deterministic, synthetic CSV demonstrations |
@@ -196,6 +198,10 @@ The selected dataset and case ID identify the report source. The storage layer r
 
 The report records the generation time in UTC and distinguishes detected patterns from confirmed attacks. It is not a tamper-proof forensic record. See [incident reporting](reporting.md) for export boundaries.
 
+## Public demonstration
+
+The separate public entry point initializes a fresh temporary SQLite database from the bundled synthetic inputs through the existing pipeline. The dashboard registry is restricted to that database. Imported data and status mutations are disabled independently of local opt-ins; the sample action is navigation rather than persistence. SQLite read operations use read-only URI connections. Evaluation and in-memory exports remain interactive. See [public demo](public-demo.md).
+
 ## Future architecture
 
-The SOC dashboard now calls the existing analysis and storage interfaces rather than reproducing detection logic in presentation code. Synthetic evaluation, case PDF reporting and evaluation PDF/JSON reporting are implemented; the local Docker build and internal startup/health check have been verified. CI is configured, with the first hosted run and container browser check still pending. Independent validation on representative data and a public synthetic-data demo remain planned. Live telemetry, authenticated users, and scalable persistence are outside the current MVP.
+The SOC dashboard now calls the existing analysis and storage interfaces rather than reproducing detection logic in presentation code. Synthetic evaluation, case PDF reporting and evaluation PDF/JSON reporting are implemented; the local Docker build and internal startup/health check have been verified. The first hosted CI run passed on Windows/Linux and Docker; the host-browser check on an updated Docker engine is pending. The separate public synthetic-data entry point is implemented, verified by the Phase 8 local Windows regression and initial local browser check; hosted CI and live hosting verification remain pending. Independent validation on representative data remains outside the current MVP. Live telemetry, authenticated users, and scalable persistence are outside the current MVP.
