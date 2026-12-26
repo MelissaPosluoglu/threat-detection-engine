@@ -46,9 +46,14 @@ flowchart LR
 | `attack_mapping.py` | Static rule-to-technique mapping and incident-level technique deduplication |
 | `analysis.py` | Bounded batch orchestration, temporary uploads, normalized content identity, separate batch persistence |
 | `incident_workflow.py` | Local editing policy and permitted status transitions |
+| `evaluation.py` | Independent scenario validation, rule-level decisions, confusion counts and metric computation |
+| `evaluation_study.py` | One-factor threshold trials, error analysis, comparable decision transitions |
+| `dashboard_evaluation.py` | Read-only presentation of synthetic experiment results, scoped metrics and decision inspection |
 | `dashboard.py` | Navigation, filters, selected dataset, evidence inspection and local actions |
 | `dashboard_assets/styles.css` and `.streamlit/config.toml` | Layout, theme, local server and upload configuration |
+| `dashboard_assets/evaluation.css` | Scoped Evaluation page presentation |
 | `data/samples/` | Deterministic, synthetic CSV demonstrations |
+| `data/evaluation/` and `scripts/generate_evaluation_fixture.py` | Reproducible development fixture with separate scenario labels and observable logs |
 | `tests/` | Automated unit and integration verification |
 | `pyproject.toml` | Package metadata, supported Python version, development and dashboard extras, test discovery |
 
@@ -150,6 +155,22 @@ External CSV contents are treated as untrusted input. The parser rejects unsuppo
 
 Only synthetic demonstration data is included. Uploads and imported datasets require an explicit local import flag; status editing separately requires opt-in and a loopback listener. Temporary uploads are removed, but normalized data persists. The flags and limits are safeguards for trusted local development, not security isolation for multiple users. The current implementation does not authenticate users, secure a remote API, scan systems, or execute attacks. Future ingestion of genuine telemetry would require additional privacy, access-control, retention, and error-redaction decisions.
 
+## Separate evaluation pipeline
+
+```mermaid
+flowchart LR
+    A[Labeled synthetic scenarios] --> C[Scenario-isolated evaluator]
+    B[Synthetic event fixture] --> C
+    C --> D[Existing detection engine]
+    D --> E[Scenario and rule decisions]
+    A --> F[Ground-truth comparison]
+    E --> F
+    F --> G[Metrics and threshold study]
+    G --> H[Evaluation workspace and CLI]
+```
+
+The evaluation runs the existing detection engine independently for each scenario and compares the presence of a rule alert with its stipulated label. All three rules run in every trial, preserving cross-rule dependencies. Trial configurations are temporary and no evaluation result is written to the incident databases. The operational investigation views continue to read the selected stored analysis. See [evaluation methodology](evaluation.md) for formulas, fixture assumptions and limitations.
+
 ## Future architecture
 
-The SOC dashboard now calls the existing analysis and storage interfaces rather than reproducing detection logic in presentation code. Detection evaluation, reporting, Docker deployment, continuous integration and a public synthetic-data demo remain planned. Live telemetry, authenticated users, and scalable persistence are outside the current MVP.
+The SOC dashboard now calls the existing analysis and storage interfaces rather than reproducing detection logic in presentation code. Synthetic evaluation is implemented; independent validation on representative data, reporting, Docker deployment, continuous integration and a public synthetic-data demo remain planned. Live telemetry, authenticated users, and scalable persistence are outside the current MVP.

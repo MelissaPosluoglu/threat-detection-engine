@@ -17,7 +17,7 @@ The Phase 5 local environment used Python 3.11 and Streamlit 1.69. Older Streaml
 
 Open the local address. If no analysis has been saved yet, open **Analysis** and select **Analyze sample logs**. A fresh sample run contains 17 events, 3 alerts and 2 incidents. New incidents are Open. Reanalysis does not reset existing case statuses or histories. The dataset selector switches among available stored analyses; Reload refreshes the current view.
 
-## Investigation workspaces
+## Dashboard workspaces
 
 | Page | Available features |
 |---|---|
@@ -26,8 +26,15 @@ Open the local address. If no analysis has been saved yet, open **Analysis** and
 | Events | Search by event ID, account, IP or host; outcome and host filters; selected event details, linked alerts and incidents; failed-attempt counts by source |
 | Alerts | Search and severity filter, prioritized alert queue, evidence timeline, raw evidence, full identifier and ATT&CK mapping |
 | Incidents | Search, severity and status filters, case queue, associations, evidence timeline, related alerts and techniques, full case identifier and status history |
+| Evaluation | Separate synthetic fixture, confusion matrix, precision/recall/F1/FPR, threshold sensitivity, per-rule results, incorrect decisions and changes vs baseline |
 
 The filtered views derive matching counts from the selected dataset and filters. The relationship graph is a summarized investigation view, not a network topology. Evidence timestamps are displayed in UTC.
+
+## Evaluation workspace
+
+The Evaluation page is available without a saved demo analysis. Its header shows the synthetic fixture instead of the operational dataset selector. The three selectors control the experiment factor, temporary threshold trial, and metric scope. Metric cards and the matrix reflect the selected scope, while the sensitivity chart describes the target rule of the selected experiment. Rule performance lists every rule, Incorrect decisions exposes the expected and predicted outcomes and stipulated scenario context, and Changes vs baseline compares individual decisions.
+
+The default fixture contains 24 scenarios, 137 events and 72 scenario/rule decisions. It is not the 17-event sample analysis. No evaluation selection modifies stored events, alerts, incident statuses or the detection defaults. Returning to an investigation view restores the selected stored dataset. See [evaluation methodology](evaluation.md) for baseline results and limitations.
 
 ## Local CSV imports
 

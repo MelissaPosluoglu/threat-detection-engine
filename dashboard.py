@@ -12,6 +12,8 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from dashboard_evaluation import evaluation_view
+
 from threat_detection_engine.analysis import (
     MAX_BATCH_EVENTS,
     MAX_UPLOAD_BYTES,
@@ -50,6 +52,7 @@ SAMPLE_FILES = (
     ROOT / "data" / "samples" / "password_spraying.csv",
 )
 STYLESHEET = ROOT / "dashboard_assets" / "styles.css"
+EVALUATION_STYLESHEET = ROOT / "dashboard_assets" / "evaluation.css"
 
 SEVERITIES = (
     AlertSeverity.CRITICAL,
@@ -1641,7 +1644,7 @@ def main():
         layout="wide",
         initial_sidebar_state="collapsed",
     )
-    st.markdown("<style>" + STYLESHEET.read_text(encoding="utf-8") + "</style>", unsafe_allow_html=True)
+    st.markdown("<style>" + STYLESHEET.read_text(encoding="utf-8") + "\n" + EVALUATION_STYLESHEET.read_text(encoding="utf-8") + "</style>", unsafe_allow_html=True)
 
     local_imports_enabled = os.environ.get("TDE_ENABLE_LOCAL_IMPORTS") == "1"
     databases = available_databases(local_imports_enabled)
@@ -1649,11 +1652,15 @@ def main():
     if pending in databases:
         st.session_state["selected_database"] = pending
         st.session_state["workspace_page"] = "Overview"
+    if "selected_database" not in st.session_state:
+        remembered = st.session_state.get("_last_stored_dataset", "demo")
+        if remembered != "demo" and remembered in databases:
+            st.session_state["selected_database"] = remembered
     if "selected_database" in st.session_state and st.session_state["selected_database"] not in databases:
         st.session_state["selected_database"] = "demo"
 
     with st.container(key="topbar"):
-        brand, navigation, dataset, reload_col = st.columns([1.55, 2.65, 1.05, .55], gap="medium", vertical_alignment="center")
+        brand, navigation, dataset, reload_col = st.columns([1.48, 3.4, 1.05, .55], gap="medium", vertical_alignment="center")
         with brand:
             st.markdown(
                 '<div class="brand"><svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">'
@@ -1664,29 +1671,35 @@ def main():
                 unsafe_allow_html=True,
             )
         with navigation:
-            pages = ("Overview", "Analysis", "Events", "Alerts", "Incidents")
+            pages = ("Overview", "Analysis", "Events", "Alerts", "Incidents", "Evaluation")
             page = st.session_state.get("workspace_page", "Overview")
             if page not in pages:
                 page = "Overview"
-            nav_columns = st.columns([1.13, 1, .84, .83, 1.06], gap="small")
-            for column, name in zip(nav_columns, pages):
-                with column:
-                    st.button(
-                        name,
-                        key=f"navigate_{name}",
-                        type="primary" if page == name else "secondary",
-                        width="stretch",
-                        on_click=navigate_page,
-                        args=(name,),
-                    )
+            with st.container(key="main_navigation"):
+                nav_columns = st.columns([1.13, 1, .84, .83, 1.06, 1.13], gap="small")
+                for column, name in zip(nav_columns, pages):
+                    with column:
+                        st.button(
+                            name,
+                            key=f"navigate_{name}",
+                            type="primary" if page == name else "secondary",
+                            width="stretch",
+                            on_click=navigate_page,
+                            args=(name,),
+                        )
         with dataset:
-            identifier = st.selectbox(
-                "Stored analysis",
-                list(databases),
-                format_func=database_label,
-                key="selected_database",
-                label_visibility="collapsed",
-            )
+            if page == "Evaluation":
+                identifier = None
+                st.html('<div class="evaluation-nav-fixture">Synthetic fixture</div>')
+            else:
+                identifier = st.selectbox(
+                    "Stored analysis",
+                    list(databases),
+                    format_func=database_label,
+                    key="selected_database",
+                    label_visibility="collapsed",
+                )
+                st.session_state["_last_stored_dataset"] = identifier
         with reload_col:
             st.button("↻ Reload", width="stretch")
 
@@ -1698,6 +1711,12 @@ def main():
     if page == "Analysis":
         with st.container(key="workspace_detail"):
             analysis_view(local_imports_enabled)
+        return
+
+    # Evaluation uses only the bundled labeled fixture, not a stored dataset.
+    if page == "Evaluation":
+        with st.container(key="evaluation_workspace"):
+            evaluation_view()
         return
 
     database_path = databases[identifier]

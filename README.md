@@ -13,10 +13,11 @@ An educational Blue Team project that processes structured authentication logs, 
 - Incident grouping based on shared evidence
 - SQLite persistence and reconstruction of events, alerts, and incidents
 - Static MITRE ATT&CK technique mapping for detection rules
-- Interactive Streamlit dashboard with five investigation workspaces
+- Interactive Streamlit dashboard with five investigation workspaces and a separate Evaluation page
 - Bounded CSV imports and isolated, content-addressed batch databases
 - Optional local incident editing with UTC status history and stale-action checks
-- Synthetic demonstration datasets and 95 locally passing test cases, plus 12 passing subtests
+- Reproducible labeled synthetic evaluation, confusion matrices, threshold sensitivity and error analysis
+- Automated regression tests for ingestion, detection, incident handling, evaluation and presentation
 
 ## Architecture
 
@@ -36,7 +37,7 @@ flowchart TD
     J --> H
 ```
 
-The pipeline runs locally in batches. The dashboard calls the existing analysis and storage interfaces rather than reproducing detection logic. Distinct imported batches are not correlated across databases.
+The pipeline runs locally in batches. The dashboard calls the existing analysis and storage interfaces rather than reproducing detection logic. Distinct imported batches are not correlated across databases. The Evaluation page runs the same detector on separate labeled synthetic scenarios, compares rule decisions with ground truth and never writes to the incident databases.
 
 ## Detection rules
 
@@ -79,6 +80,7 @@ Open `http://127.0.0.1:8502`. On a fresh checkout, select **Analysis → Analyze
 | Events | Search and filter records, inspect linked detections, and compare failed attempts by source. |
 | Alerts | Triage alerts by severity and inspect evidence timelines and ATT&CK mappings. |
 | Incidents | Investigate related alerts and evidence; review status history and, when explicitly enabled, manage the case lifecycle. |
+| Evaluation | Examine synthetic confusion matrices, per-rule metrics, threshold sensitivity, incorrect decisions and changes from baseline; independent of stored analyses. |
 
 For trusted local development only, stop the server and optionally enable uploads and incident status editing before restarting:
 
@@ -122,13 +124,31 @@ Expected results when using a fresh database and the supplied synthetic datasets
 
 The brute-force and potential account-compromise alerts share evidence and form one Critical incident. The password spraying alert forms a separate High incident. New cases start as Open. Re-running the same analysis preserves existing statuses and does not duplicate identical records; databases containing other analyses may have different totals.
 
+### Reproduce the synthetic detection evaluation
+
+```powershell
+python -m threat_detection_engine.evaluation
+python -m threat_detection_engine.evaluation_study
+```
+
+The independent development fixture contains 24 scenarios, 137 authentication events and 72 binary scenario/rule decisions. At the default settings:
+
+| Scope | TP | FP | FN | TN | Precision | Recall | F1 | FPR |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Brute force | 8 | 2 | 1 | 13 | 80.00% | 88.89% | 84.21% | 13.33% |
+| Password spraying | 5 | 1 | 1 | 17 | 83.33% | 83.33% | 83.33% | 5.56% |
+| Account compromise | 2 | 2 | 3 | 17 | 50.00% | 40.00% | 44.44% | 10.53% |
+| **Micro-average** | **15** | **5** | **5** | **47** | **75.00%** | **75.00%** | **75.00%** | **9.62%** |
+
+The study varies one configuration factor at a time (15 displayed trials, 13 unique configurations) without changing operational defaults. These descriptive results characterize a small, deliberately designed synthetic development fixture, not real-world detection accuracy or a production threshold recommendation. See [evaluation methodology and results](docs/evaluation.md).
+
 ### Run automated tests
 
 ```powershell
 python -m pytest -v
 ```
 
-Latest reported local verification (26 December 2026): **95 passed, 12 subtests passed**. See [Testing and verification](docs/testing.md). Test pass counts are not real-world detection accuracy measurements.
+Latest reported local verification (26 December 2026): **144 passed, 12 subtests passed**. See [Testing and verification](docs/testing.md). Test pass counts are not real-world detection accuracy measurements.
 
 ## Repository structure
 
@@ -137,9 +157,14 @@ threat-detection-engine/
 ├── .streamlit/
 │   └── config.toml
 ├── dashboard_assets/
+│   ├── evaluation.css
 │   └── styles.css
 ├── dashboard.py
+├── dashboard_evaluation.py
 ├── data/
+│   ├── evaluation/
+│   │   ├── events.csv
+│   │   └── scenarios.csv
 │   └── samples/
 │       ├── authentication.csv
 │       └── password_spraying.csv
@@ -147,17 +172,22 @@ threat-detection-engine/
 │   ├── architecture.md
 │   ├── dashboard.md
 │   ├── detection.md
+│   ├── evaluation.md
 │   ├── incident-management.md
 │   ├── incident-workflow.md
 │   ├── ingestion.md
 │   ├── requirements.md
 │   └── testing.md
+├── scripts/
+│   └── generate_evaluation_fixture.py
 ├── threat_detection_engine/
 │   ├── __init__.py
 │   ├── analysis.py
 │   ├── attack_mapping.py
 │   ├── config.py
 │   ├── detection.py
+│   ├── evaluation.py
+│   ├── evaluation_study.py
 │   ├── incident_workflow.py
 │   ├── incidents.py
 │   ├── ingestion.py
@@ -167,7 +197,10 @@ threat-detection-engine/
 ├── tests/
 │   ├── test_analysis.py
 │   ├── test_attack_mapping.py
+│   ├── test_dashboard_evaluation.py
 │   ├── test_detection.py
+│   ├── test_evaluation.py
+│   ├── test_evaluation_study.py
 │   ├── test_incident_workflow.py
 │   ├── test_incidents.py
 │   ├── test_ingestion.py
@@ -188,6 +221,7 @@ The demo and imported batch databases are stored under the ignored `data/local/`
 - [Incident management, persistence, and ATT&CK](docs/incident-management.md)
 - [Dashboard usage, CSV import and data isolation](docs/dashboard.md)
 - [Local incident workflow and audit history](docs/incident-workflow.md)
+- [Detection evaluation and threshold sensitivity study](docs/evaluation.md)
 - [Testing and verification](docs/testing.md)
 
 ## Roadmap
@@ -199,7 +233,7 @@ The demo and imported batch databases are stored under the ignored `data/local/`
 | 3. Detection and correlation engine | Completed |
 | 4. Incident management, SQLite persistence, and ATT&CK mapping | Completed (educational MVP) |
 | 5. Interactive SOC dashboard and local case workflow | Completed (educational MVP) |
-| 6. Detection evaluation | Planned |
+| 6. Detection evaluation | Implemented (synthetic development fixture) |
 | 7. Reporting, Docker, and CI | Planned |
 | 8. Portfolio documentation and demonstration | Planned |
 

@@ -1,0 +1,25 @@
+scenario_id,title,narrative,password_guessing,password_spraying,account_compromise
+EVAL-001,Routine sign-ins,All accounts are their legitimate owners; no malicious activity is stipulated.,0,0,0
+EVAL-002,Corrected typo,A legitimate user corrects a mistyped password.,0,0,0
+EVAL-003,Expired service credential,A legitimate backup service repeatedly uses its expired credential.,0,0,0
+EVAL-004,Shared gateway failures,A legitimate group behind a shared gateway experiences a login-service fault.,0,0,0
+EVAL-005,Password remembered,The legitimate owner eventually remembers the correct password.,0,0,0
+EVAL-006,Unrelated user mistakes,Different legitimate users make isolated mistakes from distinct workstations.,0,0,0
+EVAL-007,Intermittent service fault,A legitimate service experiences intermittent authentication errors.,0,0,0
+EVAL-008,Busy shift handover,Several legitimate users sign in during a scheduled shift handover.,0,0,0
+EVAL-009,Confirmed guessing activity A,Synthetic ground truth stipulates unauthorized password guessing against one account; no access succeeds.,1,0,0
+EVAL-010,Confirmed guessing activity B,Synthetic ground truth stipulates repeated unauthorized guesses against a service account.,1,0,0
+EVAL-011,Limited guessing observations,Only a few failed records from a stipulated unauthorized guessing incident are available.,1,0,0
+EVAL-012,Two observed guessing episodes,Two stipulated unauthorized guessing episodes belong to the same independent scenario.,1,0,0
+EVAL-013,Confirmed spraying activity A,Synthetic ground truth stipulates password spraying against several accounts.,0,1,0
+EVAL-014,Confirmed spraying activity B,A stipulated unauthorized spraying incident affects several staff identities.,0,1,0
+EVAL-015,Limited spraying observations,Only a few account failures from a stipulated spraying incident are available.,0,1,0
+EVAL-016,Spraying with repeated records,Synthetic ground truth stipulates spraying; several accounts have more than one failed record.,0,1,0
+EVAL-017,Confirmed guessing and compromise,Synthetic ground truth stipulates unauthorized guessing and subsequent unauthorized access.,1,0,1
+EVAL-018,Confirmed compromise without failure history,An unauthorized successful login is stipulated; no failed authentication records are available.,0,0,1
+EVAL-019,Guessing followed by legitimate login,"Unauthorized guesses are stipulated, but the subsequent successful login belongs to the account owner behind the same gateway.",1,0,0
+EVAL-020,Confirmed compromise with incomplete context,"Unauthorized guessing and access are stipulated, but the available records do not show a matching sequence from one source.",1,0,1
+EVAL-021,Mixed malicious behavior,Independent unauthorized guessing and spraying activity are both stipulated in this scenario; no access succeeds.,1,1,0
+EVAL-022,Spraying and unauthorized access,A stipulated spraying incident and unauthorized access occur in the scenario.,0,1,1
+EVAL-023,Legitimate shared application errors,Several legitimate staff accounts encounter a temporary application error.,0,0,0
+EVAL-024,Confirmed guessing and unauthorized login B,Synthetic ground truth stipulates repeated guessing followed by unauthorized success.,1,0,1
