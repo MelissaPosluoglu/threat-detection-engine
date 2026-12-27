@@ -4,7 +4,15 @@
 
 [![CI](https://github.com/MelissaPosluoglu/threat-detection-engine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MelissaPosluoglu/threat-detection-engine/actions/workflows/ci.yml)
 
+[![Live demo](https://img.shields.io/badge/Live_demo-Streamlit-2448cd)](https://threat-detection-engine.streamlit.app)
+
 Python · SQLite · Streamlit · MITRE ATT&CK · ReportLab · Docker · GitHub Actions
+
+**[Explore the live demo](https://threat-detection-engine.streamlit.app)** · [Architecture](docs/architecture.md) · [Evaluation methodology](docs/evaluation.md) · [Verified CI run](https://github.com/MelissaPosluoglu/threat-detection-engine/actions/runs/52025460203)
+
+[![Security overview showing authentication evidence, detection rules and linked incidents](docs/images/overview.png)](https://threat-detection-engine.streamlit.app)
+
+*Security overview of the public synthetic demonstration.*
 
 Threat Detection Engine turns structured authentication logs into evidence-linked alerts and investigation cases. It combines rule-based detection engineering, incident triage, a reproducible synthetic evaluation, and reporting in one SOC-inspired workspace. Every detection can be traced back to the authentication events that triggered it.
 
@@ -19,7 +27,16 @@ The application can be explored in two complementary modes:
 | Local workspace | Import authorized CSVs, analyze batches, manage incident status, investigate evidence and export reports |
 | Public portfolio demo | Browse the bundled synthetic analysis, inspect detections, explore threshold sensitivity and download reports; no uploads or case status changes |
 
-The public entry point is prepared for Streamlit Community Cloud. Hosting and the public URL are pending verification. See [public demo setup](docs/public-demo.md).
+The [public demo](https://threat-detection-engine.streamlit.app) is hosted on Streamlit Community Cloud and has been opened successfully without signing in. It starts with a synthetic sample analysis. The free host may sleep or restart. See [public demo setup](docs/public-demo.md) for boundaries and verification status.
+
+### Dashboard gallery
+
+| Incident investigation | Detection evaluation |
+|---|---|
+| [![Investigation view with case details and evidence timeline](docs/images/incidents.png)](docs/images/incidents.png) | [![Evaluation view with metrics and threshold sensitivity](docs/images/evaluation.png)](docs/images/evaluation.png) |
+| Trace a case through linked alerts and authentication evidence. | Inspect confusion counts, performance metrics and temporary threshold trials. |
+
+Additional views: [Analysis](docs/images/analysis.png) · [Authentication events](docs/images/events.png) · [Detection alerts](docs/images/alerts.png).
 
 ## What it does
 
@@ -170,7 +187,7 @@ See [incident reporting](docs/reporting.md) and [evaluation reporting](docs/eval
 python -m pytest -q
 ```
 
-The [verified Phase 7 CI run](https://github.com/MelissaPosluoglu/threat-detection-engine/actions/runs/52023395843) passed the full regression on both Windows and Linux: **184 cases and 12 subtests** on each OS, plus dependency checks, the evaluation CLI and an isolated Docker smoke test (HTTP 200, synthetic counts, non-root identity, capabilities, NoNewPrivs, Seccomp and PDF/JSON export). Phase 8 local Windows verification: **192 tests and 12 subtests passed**, including all eight public-demo tests. The new hosted regression and deployment remain pending.
+The [verified Phase 8 CI run](https://github.com/MelissaPosluoglu/threat-detection-engine/actions/runs/52025460203) for commit `2676841` passed **192 test cases and 12 subtests** on each of Windows and Linux, plus dependency checks and the evaluation CLI. The Docker smoke job also passed internal HTTP 200, synthetic counts, non-root identity, capabilities, NoNewPrivs, Seccomp and baseline PDF/JSON export. The same 192 cases and 12 subtests passed locally on Windows on 27 December 2026. The public demo was opened successfully without authentication; its disabled uploads, read-only case view and report preparation were observed. Actual hosted file downloads and comprehensive real-browser acceptance are not covered by that check.
 
 Test counts are software verification evidence, not a detection-accuracy score. See [testing](docs/testing.md) and [CI](docs/ci.md).
 
@@ -190,6 +207,7 @@ threat-detection-engine/
 ├── scripts/                      # Fixture generation
 ├── tests/                        # Automated verification
 ├── docs/                         # Design and usage documentation
+│   └── images/                   # Dashboard screenshots
 ├── .github/workflows/ci.yml
 ├── .streamlit/config.toml
 ├── Dockerfile / compose.yaml

@@ -104,6 +104,6 @@ Use the separate `public_demo.py` entry point for hosting. Its startup creates a
 
 The original `dashboard.py` remains intended for trusted local development. Its import flag is an environment opt-in, not authentication or a loopback check; the editing flag separately requires a configured loopback listener. Neither is authorization for a shared service. Do not expose the local workspace through a public proxy or tunnel.
 
-Local databases and secrets must remain outside Git. Authentication, user-level data isolation for real logs, retention controls, tamper-resistant audit history and comprehensive deployment hardening are not implemented. The Docker image build, internal health and first hosted CI run have been verified; the published-port container browser check and public hosting remain pending.
+Local databases and secrets must remain outside Git. Authentication, user-level data isolation for real logs, retention controls, tamper-resistant audit history and comprehensive deployment hardening are not implemented. The Docker image build, internal health and both hosted CI runs have been verified. The published-port container browser check on an updated Docker engine remains pending. The separate [public demo](https://threat-detection-engine.streamlit.app) is online; unsigned-in access, read-only investigation, disabled uploads and report preparation have been observed. Actual hosted file download/content checks remain separate.
 
 See [testing and verification](testing.md) for the current automated and manual evidence.

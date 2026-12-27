@@ -1,5 +1,7 @@
 # Public portfolio demonstration
 
+**Live demo:** [threat-detection-engine.streamlit.app](https://threat-detection-engine.streamlit.app)
+
 The public entry point is `public_demo.py`. Do not deploy the local `dashboard.py`, or expose an editing-enabled local server through a proxy or tunnel.
 
 ## Deployment boundary
@@ -57,4 +59,4 @@ Official references: [Deploy](https://docs.streamlit.io/deploy/streamlit-communi
 
 ## Acceptance status
 
-The public entry point is implemented. All eight public-demo tests passed locally on Windows on 27 December 2026. The full regression passed 192 cases and 12 subtests. The local browser displayed 17 events, 3 alerts and 2 Open incidents. Hosted CI and live Cloud verification remain pending. Do not mark the public demonstration as released until these checks succeed.
+The public entry point is implemented. All eight public-demo tests passed locally on Windows on 27 December 2026. The full regression passed 192 cases and 12 subtests. The local browser displayed 17 events, 3 alerts and 2 Open incidents. The [Phase 8 GitHub Actions run](https://github.com/MelissaPosluoglu/threat-detection-engine/actions/runs/52025460203) passed 192 cases and 12 subtests on Windows and Linux and passed the Docker smoke job. The Cloud application is online at [the public URL](https://threat-detection-engine.streamlit.app) and was opened in a separate unsigned-in browser session. The correct sample counts, disabled uploads, read-only incidents, baseline evaluation and incident/evaluation report preparation with download controls were observed. Actual hosted file download/content checks and comprehensive browser acceptance remain separate manual checks; they are not established by CI or report preparation alone.
